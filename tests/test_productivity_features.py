@@ -136,6 +136,10 @@ class ProductivityFeatureTests(unittest.TestCase):
         self.assertIn(f'/assign_tenant/{vacant_room_id}'.encode(), response.data)
         self.assertIn(b'Approve this application and assign the room', response.data)
         self.assertLess(response.data.index(b'Urgent leak'), response.data.index(b'Applicant Two'))
+        portfolio = response.data.split(b'id="portfolio-title"', 1)[1]
+        self.assertLess(portfolio.index(b'Occupied homes'), portfolio.index(b'Room 101'))
+        self.assertLess(portfolio.index(b'Room 101'), portfolio.index(b'Available homes'))
+        self.assertLess(portfolio.index(b'Available homes'), portfolio.index(b'Room 102'))
 
     def test_my_properties_groups_locations_and_updates_room_payment_in_place(self):
         with app.app_context():

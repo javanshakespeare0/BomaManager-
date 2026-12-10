@@ -18,10 +18,11 @@
                 <span>BomaManager</span>
             </a>
             {% endif %}
-            <h1>Welcome, {{ current_user.name or current_user.email }}</h1>
+            <p class="eyebrow dashboard-greeting">Landlord workspace</p>
+            <h1>Welcome back, {{ current_user.name or current_user.email }}</h1>
             <p class="muted">
                 {% if current_user.role == 'landlord' %}
-                    Manage your properties, rooms, and tenants.
+                    Your portfolio, occupancy and rent activity — organized in one clear view.
                 {% elif current_user.role == 'tenant' %}
                     Your home, rent, and requests in one place.
                 {% else %}
@@ -30,6 +31,9 @@
             </p>
         </div>
         <div class="dashboard-header-actions">
+            {% if current_user.role == 'landlord' %}
+            <a href="{{ url_for('add_property') }}" class="btn primary-action dashboard-primary-action">Add property</a>
+            {% endif %}
             <label class="theme-control" for="theme-selector">Theme
                 <select id="theme-selector" data-theme-selector aria-label="Choose theme">
                     <option value="light">Light</option>
@@ -307,11 +311,17 @@
                 <p class="portfolio-results" data-portfolio-results role="status" aria-live="polite"></p>
             </section>
             {% for p in properties %}
+            {% set property_rooms = rooms_by_property[p.id] %}
+            {% set property_counts = room_counts_by_property[p.id] %}
             <article class="property-card landlord-property-card" data-dashboard-property>
                 <div class="property-header">
                     <div class="property-heading">
                         <h3>{{ p.name }}</h3>
-                        <p class="muted">{{ p.location }} · {{ p.rooms|length }} {{ 'room' if p.rooms|length == 1 else 'rooms' }}</p>
+                        <p class="muted">{{ p.location }} · {{ property_rooms|length }} {{ 'room' if property_rooms|length == 1 else 'rooms' }}</p>
+                        <div class="property-occupancy-summary">
+                            <span class="occupancy-chip occupied-chip">{{ property_counts.occupied }} occupied</span>
+                            <span class="occupancy-chip vacant-chip">{{ property_counts.vacant }} available</span>
+                        </div>
                     </div>
                     <div class="property-actions">
                         <button type="button" class="property-toggle" data-property-toggle aria-expanded="true">Hide rooms</button>
@@ -324,7 +334,18 @@
                 </div>
 
                 <div class="room-list">
-                {% for r in p.rooms %}
+                {% for r in property_rooms %}
+                    {% if loop.first %}
+                        <div class="room-section-heading" data-room-section-label data-section-state="{{ 'occupied' if r.tenant else 'vacant' }}">
+                            <h4>{{ 'Occupied homes' if r.tenant else 'Available homes' }}</h4>
+                            <span>{{ property_counts.occupied if r.tenant else property_counts.vacant }} {{ 'room' if (property_counts.occupied if r.tenant else property_counts.vacant) == 1 else 'rooms' }}</span>
+                        </div>
+                    {% elif not r.tenant and loop.previtem.tenant %}
+                        <div class="room-section-heading" data-room-section-label data-section-state="vacant">
+                            <h4>Available homes</h4>
+                            <span>{{ property_counts.vacant }} {{ 'room' if property_counts.vacant == 1 else 'rooms' }}</span>
+                        </div>
+                    {% endif %}
                     <div class="room-row{% if r.tenant and not payments_by_room.get(r.id) %} unpaid-room{% endif %}" data-dashboard-room data-room-state="{% if not r.tenant %}vacant{% elif payments_by_room.get(r.id) and payments_by_room[r.id]['balance'] == 0 %}paid{% else %}due{% endif %}">
                         <div class="room-details">
                             <div class="room-main">
@@ -652,6 +673,17 @@
                         const isVisible = matchesSearch && matchesFilter;
                         room.hidden = !isVisible;
                         if (isVisible) matchedRooms += 1;
+                    });
+
+                    card.querySelectorAll('[data-room-section-label]').forEach(function (label) {
+                        const state = label.dataset.sectionState;
+                        const sectionHasVisibleRooms = rooms.some(function (room) {
+                            const roomMatchesSection = state === 'occupied'
+                                ? room.dataset.roomState !== 'vacant'
+                                : room.dataset.roomState === state;
+                            return roomMatchesSection && !room.hidden;
+                        });
+                        label.hidden = !sectionHasVisibleRooms;
                     });
 
                     const isVisible = matchedRooms > 0 || (!rooms.length && (!query || propertyMatches) && activeFilter === 'all');

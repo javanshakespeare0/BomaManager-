@@ -1205,7 +1205,21 @@ def dashboard():
     if current_user.role == 'pending':
         return redirect(url_for('choose_role'))
     if current_user.role == 'landlord':
-        properties = Property.query.filter_by(landlord_id=current_user.id).all()
+        properties = Property.query.filter_by(landlord_id=current_user.id).order_by(Property.name).all()
+        rooms_by_property = {
+            prop.id: sorted(
+                prop.rooms,
+                key=lambda room: (not bool(room.tenant), (room.room_number or '').casefold()),
+            )
+            for prop in properties
+        }
+        room_counts_by_property = {
+            prop.id: {
+                'occupied': sum(1 for room in rooms_by_property[prop.id] if room.tenant),
+                'vacant': sum(1 for room in rooms_by_property[prop.id] if not room.tenant),
+            }
+            for prop in properties
+        }
         tenants = User.query.filter_by(role='tenant', landlord_id=current_user.id).all()
         pending_payment_proofs = PaymentProof.query.join(Room).join(Property).filter(
             Property.landlord_id == current_user.id,
@@ -1338,6 +1352,8 @@ def dashboard():
         return render_template(
             'dashboard.html',
             properties=properties,
+            rooms_by_property=rooms_by_property,
+            room_counts_by_property=room_counts_by_property,
             tenants=tenants,
             room_requests=room_requests,
             pending_payment_proofs=pending_payment_proofs,

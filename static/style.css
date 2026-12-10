@@ -4137,3 +4137,162 @@ html[data-theme="contrast"] .tenant-dashboard .tenant-summary-grid strong {
         transition: none;
     }
 }
+
+.dashboard-page .landlord-dashboard .dashboard-header {
+    border-color: var(--border);
+    border-radius: 20px;
+    background:
+        radial-gradient(ellipse at 86% 0%, rgba(86, 159, 139, .14), transparent 28rem),
+        var(--surface);
+    box-shadow: 0 12px 30px rgba(22, 52, 45, .07);
+}
+
+.dashboard-page .landlord-dashboard .dashboard-header h1 {
+    font-size: clamp(1.7rem, 3vw, 2.25rem);
+    letter-spacing: -.04em;
+}
+
+.dashboard-page .landlord-dashboard .dashboard-header .muted {
+    max-width: 58ch;
+    margin-top: 10px;
+    line-height: 1.65;
+}
+
+.dashboard-page .landlord-dashboard .dashboard-greeting {
+    margin-bottom: 8px;
+    color: var(--accent);
+}
+
+.dashboard-page .landlord-dashboard .dashboard-primary-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding-inline: 18px;
+    white-space: nowrap;
+}
+
+.dashboard-page .landlord-dashboard .property-card.landlord-property-card {
+    padding: clamp(18px, 2.2vw, 26px);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--accent);
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: 0 10px 28px rgba(22, 52, 45, .06);
+    transition: box-shadow .18s ease, transform .18s ease;
+}
+
+.dashboard-page .landlord-dashboard .property-card.landlord-property-card:hover {
+    box-shadow: 0 16px 34px rgba(22, 52, 45, .09);
+    transform: translateY(-1px);
+}
+
+.dashboard-page .landlord-dashboard .property-header {
+    border-color: var(--border);
+}
+
+.dashboard-page .landlord-dashboard .property-heading h3 {
+    font-size: 1.3rem;
+}
+
+.dashboard-page .landlord-dashboard .property-heading > .muted {
+    margin-top: 5px;
+}
+
+.dashboard-page .landlord-dashboard .property-occupancy-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 12px;
+}
+
+.dashboard-page .landlord-dashboard .occupancy-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 27px;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font: 700 .74rem/1.2 "Segoe UI", Arial, sans-serif;
+}
+
+.dashboard-page .landlord-dashboard .occupied-chip {
+    border-color: rgba(33, 119, 104, .2);
+    background: rgba(33, 119, 104, .08);
+    color: var(--accent-strong);
+}
+
+.dashboard-page .landlord-dashboard .vacant-chip {
+    border-color: rgba(181, 106, 54, .2);
+    background: rgba(181, 106, 54, .08);
+    color: #93542d;
+}
+
+.dashboard-page .landlord-dashboard .room-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 8px 0 0;
+    padding: 5px 2px 2px;
+}
+
+.dashboard-page .landlord-dashboard .room-section-heading:not(:first-child) {
+    margin-top: 12px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+}
+
+.dashboard-page .landlord-dashboard .room-section-heading h4 {
+    margin: 0;
+    color: var(--text);
+    font: 700 .92rem/1.3 "Segoe UI", Arial, sans-serif;
+}
+
+.dashboard-page .landlord-dashboard .room-section-heading span {
+    color: var(--text-muted);
+    font: 600 .76rem/1.3 "Segoe UI", Arial, sans-serif;
+}
+
+.dashboard-page .landlord-dashboard .room-row[data-room-state="paid"],
+.dashboard-page .landlord-dashboard .room-row[data-room-state="due"] {
+    border-left: 3px solid var(--accent);
+}
+
+.dashboard-page .landlord-dashboard .room-row[data-room-state="vacant"] {
+    border-left: 3px solid #c58a52;
+}
+
+.dashboard-page .landlord-dashboard .room-main strong,
+.dashboard-page .landlord-dashboard .room-details span {
+    color: var(--text);
+}
+
+.dashboard-page .landlord-dashboard .room-details .muted-block {
+    color: var(--text-muted);
+}
+
+.dashboard-page .landlord-dashboard .room-actions {
+    border-color: var(--border);
+}
+
+html[data-theme="dark"] .dashboard-page .landlord-dashboard .vacant-chip {
+    color: #e4b98d;
+}
+
+html[data-theme="contrast"] .dashboard-page .landlord-dashboard .occupancy-chip,
+html[data-theme="contrast"] .dashboard-page .landlord-dashboard .room-section-heading h4,
+html[data-theme="contrast"] .dashboard-page .landlord-dashboard .room-section-heading span {
+    border-color: #fff;
+    color: #fff;
+}
+
+@media (max-width: 700px) {
+    .dashboard-page .landlord-dashboard .dashboard-primary-action {
+        flex: 1 1 auto;
+    }
+
+    .dashboard-page .landlord-dashboard .property-card.landlord-property-card:hover {
+        transform: none;
+    }
+}
