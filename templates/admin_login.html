@@ -42,6 +42,7 @@
     <h1>BomaManager Admin</h1>
     <p>Sign in to manage the platform.</p>
     <form method="POST">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
       <label for="admin-email">Admin email</label>
       <input id="admin-email" type="email" name="email" autocomplete="username" required>
       <label for="admin-password">Password</label>

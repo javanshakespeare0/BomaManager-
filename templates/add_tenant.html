@@ -19,6 +19,7 @@
         {% endwith %}
 
         <form method="POST">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
             <label for="name">Tenant name</label>
             <input type="text" id="name" name="name" placeholder="Full name" required>
 

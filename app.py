@@ -5,8 +5,14 @@ import io
 import os
 import re
 import secrets
+import hashlib
+import hmac
+import smtplib
+from email.message import EmailMessage
+from collections import defaultdict, deque
+from time import monotonic
 from mpesa import DARAJA_ENV, stk_push2
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 from urllib.parse import urlsplit
@@ -27,6 +33,7 @@ try:
     from flask_login import LoginManager, UserMixin, login_user, logout_user, login_required, current_user
     from flask_bcrypt import Bcrypt
     from flask_dance.contrib.google import make_google_blueprint, google
+    from flask_migrate import Migrate
 except ModuleNotFoundError as e:
     missing = str(e).split("'")[1] if "'" in str(e) else str(e)
     print('\nERROR: Missing package:', missing)
@@ -50,6 +57,8 @@ app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 app.config['SESSION_COOKIE_SECURE'] = APP_ENV == 'production'
+app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(hours=8)
+app.config['PREFERRED_URL_SCHEME'] = 'https' if APP_ENV == 'production' else 'http'
 app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024 + 64 * 1024
 app.config['MAINTENANCE_UPLOAD_FOLDER'] = os.path.abspath(
     os.getenv(
@@ -89,13 +98,128 @@ SUBSCRIPTION_CALLBACK_URL = os.getenv(
 )
 
 db = SQLAlchemy(app)
+migrate = Migrate(app, db)
 bcrypt = Bcrypt(app)
 login_manager = LoginManager(app)
 login_manager.login_view = 'login'
 
+CSRF_EXEMPT_ENDPOINTS = {
+    'mpesa_callback',
+    'subscription_callback',
+}
+FAILED_LOGIN_ATTEMPTS = defaultdict(deque)
+
+
+def utcnow():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def generate_csrf_token():
+    token = session.get('_csrf_token')
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session['_csrf_token'] = token
+    return token
+
+
+def valid_csrf_token(token):
+    stored = session.get('_csrf_token')
+    return bool(stored and token and hmac.compare_digest(str(stored), str(token)))
+
+
+def is_rate_limited(key, limit=10, window_seconds=300):
+    now = monotonic()
+    attempts = FAILED_LOGIN_ATTEMPTS[key]
+    while attempts and now - attempts[0] > window_seconds:
+        attempts.popleft()
+    if len(attempts) >= limit:
+        return True
+    attempts.append(now)
+    return False
+
+
+def password_is_strong(password):
+    return (
+        isinstance(password, str)
+        and len(password) >= 8
+        and re.search(r'[A-Z]', password)
+        and re.search(r'[a-z]', password)
+        and re.search(r'[0-9]', password)
+    )
+
+
+def sha256_token(token):
+    return hashlib.sha256(token.encode('utf-8')).hexdigest()
+
+
+def mpesa_callback_source_allowed():
+    allowed = os.getenv('MPESA_CALLBACK_IP_ALLOWLIST', '').strip()
+    if not allowed:
+        return True
+    return request.remote_addr in {
+        address.strip() for address in allowed.split(',') if address.strip()
+    }
+
 @login_manager.user_loader
 def load_user(user_id):
-    return User.query.get(int(user_id))
+    return db.session.get(User, int(user_id))
+
+
+@app.context_processor
+def inject_csrf_token():
+    return {'csrf_token': generate_csrf_token()}
+
+
+@app.before_request
+def protect_mutating_requests():
+    if APP_ENV == 'testing':
+        return None
+    if request.method not in {'POST', 'PUT', 'PATCH', 'DELETE'}:
+        return None
+    if request.endpoint in CSRF_EXEMPT_ENDPOINTS:
+        return None
+    token = request.form.get('_csrf_token') or request.headers.get('X-CSRF-Token')
+    origin = request.headers.get('Origin') or request.referrer
+    same_origin = False
+    if origin:
+        parsed_origin = urlsplit(origin)
+        same_origin = (
+            parsed_origin.scheme in {'http', 'https'}
+            and parsed_origin.hostname == request.host.split(':')[0]
+        )
+    if not valid_csrf_token(token) and not same_origin:
+        app.logger.warning(
+            'Rejected request with invalid CSRF token: %s %s',
+            request.method,
+            request.path,
+        )
+        if request.is_json:
+            return jsonify({'error': 'Invalid CSRF token'}), 403
+        abort(403, description='Invalid or missing CSRF token.')
+    return None
+
+
+@app.after_request
+def add_security_headers(response):
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    response.headers.setdefault('X-Frame-Options', 'DENY')
+    response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+    response.headers.setdefault(
+        'Permissions-Policy',
+        'camera=(), microphone=(), geolocation=()',
+    )
+    if APP_ENV == 'production':
+        response.headers.setdefault(
+            'Strict-Transport-Security',
+            'max-age=31536000; includeSubDomains',
+        )
+        response.headers.setdefault(
+            'Content-Security-Policy',
+            "default-src 'self'; img-src 'self' data: https://www.gstatic.com; "
+            "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
+            "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+        )
+    return response
 
 
 def subscription_required(f):
@@ -167,6 +291,7 @@ class User(UserMixin, db.Model):
     role = db.Column(db.String(50), nullable=False, default='pending')
     name = db.Column(db.String(100))
     contact_number = db.Column(db.String(30))
+    phone_verified = db.Column(db.Boolean, default=False)
     must_change_password = db.Column(db.Boolean, default=False)
     password_reset_token = db.Column(db.String(255), nullable=True)
     password_reset_expires = db.Column(db.DateTime, nullable=True)
@@ -242,7 +367,7 @@ class Room(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     room_number = db.Column(db.String(20), nullable=False)
     room_type = db.Column(db.String(50), nullable=True)
-    rent_amount = db.Column(db.Float, nullable=False)
+    rent_amount = db.Column(db.Numeric(12, 2), nullable=False)
     is_occupied = db.Column(db.Boolean, default=False)
     property_id = db.Column(db.Integer, db.ForeignKey('property.id'), nullable=False)
     tenant_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
@@ -279,7 +404,7 @@ class PaymentReminder(db.Model):
     room_id = db.Column(db.Integer, db.ForeignKey('room.id'), nullable=False)
     tenant_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     month = db.Column(db.String(20), nullable=False)
-    amount = db.Column(db.Float, nullable=False)
+    amount = db.Column(db.Numeric(12, 2), nullable=False)
     channel = db.Column(db.String(20), nullable=False, default='manual')
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     room = db.relationship('Room', backref='payment_reminders')
@@ -302,7 +427,7 @@ def reject_pending_room_requests(room_id=None, tenant_id=None, except_request_id
 
 class Payment(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    amount = db.Column(db.Float, nullable=False)
+    amount = db.Column(db.Numeric(12, 2), nullable=False)
     month = db.Column(db.String(20), nullable=False)
     date_paid = db.Column(db.DateTime, default=db.func.current_timestamp())
     mpesa_code = db.Column(db.String(50), nullable=True)
@@ -314,7 +439,7 @@ class Payment(db.Model):
 
 class PaymentProof(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    amount = db.Column(db.Float, nullable=False)
+    amount = db.Column(db.Numeric(12, 2), nullable=False)
     month = db.Column(db.String(20), nullable=False)
     reference = db.Column(db.String(100), nullable=True)
     message = db.Column(db.Text, nullable=True)
@@ -347,7 +472,7 @@ class PaymentAttempt(db.Model):
     room_id = db.Column(db.Integer, db.ForeignKey('room.id'), nullable=False)
     tenant_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     month = db.Column(db.String(20), nullable=False)
-    amount = db.Column(db.Float, nullable=False)
+    amount = db.Column(db.Numeric(12, 2), nullable=False)
     cancelled = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     room = db.relationship('Room', backref='payment_attempts')
@@ -355,9 +480,9 @@ class PaymentAttempt(db.Model):
 
 class WaterBill(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    units_used = db.Column(db.Float, nullable=False)
-    rate_per_unit = db.Column(db.Float, nullable=False)
-    amount = db.Column(db.Float, nullable=False)
+    units_used = db.Column(db.Numeric(12, 3), nullable=False)
+    rate_per_unit = db.Column(db.Numeric(12, 2), nullable=False)
+    amount = db.Column(db.Numeric(12, 2), nullable=False)
     month = db.Column(db.String(20), nullable=False)
     room_id = db.Column(db.Integer, db.ForeignKey('room.id'), nullable=False)
     tenant_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
@@ -368,7 +493,7 @@ class WaterBill(db.Model):
 class PendingBill(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(120), nullable=False)
-    amount = db.Column(db.Float, nullable=False)
+    amount = db.Column(db.Numeric(12, 2), nullable=False)
     note = db.Column(db.String(250), nullable=True)
     month = db.Column(db.String(20), nullable=False)
     room_id = db.Column(db.Integer, db.ForeignKey('room.id'), nullable=False)
@@ -396,6 +521,41 @@ class SubscriptionPaymentAttempt(db.Model):
     outcome = db.Column(db.String(20), nullable=False, default='pending')
 
 
+class BankSubscriptionPayment(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    plan = db.Column(db.String(20), nullable=False)
+    amount = db.Column(db.Numeric(12, 2), nullable=False)
+    reference = db.Column(db.String(150), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default='pending')
+    submitted_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    reviewed_by = db.Column(db.String(150), nullable=True)
+    user = db.relationship('User', foreign_keys=[user_id])
+
+
+class RegistrationPhoneChallenge(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    challenge_id = db.Column(db.String(64), unique=True, nullable=False)
+    email = db.Column(db.String(150), nullable=False)
+    phone = db.Column(db.String(30), nullable=False)
+    code_digest = db.Column(db.String(64), nullable=False)
+    sent_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    attempts = db.Column(db.Integer, nullable=False, default=0)
+    consumed_at = db.Column(db.DateTime, nullable=True)
+
+
+class PaymentReversal(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    payment_id = db.Column(db.Integer, db.ForeignKey('payment.id'), nullable=False)
+    reversed_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    reason = db.Column(db.String(255), nullable=False)
+    reversed_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    payment = db.relationship('Payment')
+    reversed_by = db.relationship('User')
+
+
 def create_tenant_notification(tenant_id, category, title, message):
     db.session.add(TenantNotification(
         tenant_id=tenant_id,
@@ -405,10 +565,57 @@ def create_tenant_notification(tenant_id, category, title, message):
     ))
 
 
+def send_email(to_email, subject, body):
+    host = os.getenv('SMTP_HOST', '').strip()
+    if not host or not to_email:
+        return False
+    port = int(os.getenv('SMTP_PORT', '587'))
+    username = os.getenv('SMTP_USERNAME', '')
+    password = os.getenv('SMTP_PASSWORD', '')
+    sender = os.getenv('SMTP_FROM', username or 'no-reply@bomamanager.local')
+    message = EmailMessage()
+    message['Subject'] = subject
+    message['From'] = sender
+    message['To'] = to_email
+    message.set_content(body)
+    try:
+        with smtplib.SMTP(host, port, timeout=15) as smtp:
+            smtp.ehlo()
+            if os.getenv('SMTP_USE_TLS', '1') == '1':
+                smtp.starttls()
+                smtp.ehlo()
+            if username:
+                smtp.login(username, password)
+            smtp.send_message(message)
+        return True
+    except (OSError, smtplib.SMTPException):
+        app.logger.exception('Could not send email to %s', to_email)
+        return False
+
+
+def send_sms(phone, message):
+    api_key = os.getenv('AFRICASTALKING_API_KEY', '').strip()
+    username = os.getenv('AFRICASTALKING_USERNAME', '').strip()
+    if not api_key or not username or not phone:
+        return False
+    try:
+        import africastalking
+        africastalking.initialize(username, api_key)
+        africastalking.SMS.send(message=message, recipients=[phone])
+        return True
+    except ImportError:
+        app.logger.warning('Africa\'s Talking SDK is not installed')
+        return False
+    except (ValueError, RuntimeError, OSError):
+        app.logger.exception('Could not send SMS to %s', phone)
+        return False
+
+
 # ==================== HELPERS ====================
 def ensure_user_columns():
     columns = {column['name'] for column in inspect(db.engine).get_columns('user')}
     additions = {
+        'phone_verified': (db.Boolean(), 'FALSE'),
         'must_change_password': (db.Boolean(), 'FALSE'),
         'password_reset_token': (db.String(255), None),
         'password_reset_expires': (db.DateTime(), None),
@@ -531,6 +738,13 @@ def format_phone(phone):
     return format_kenyan_phone(phone)
 
 
+def decimal_money(value):
+    try:
+        return Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        return Decimal('0')
+
+
 def valid_callback_url(callback_url):
     try:
         parsed_url = urlsplit(callback_url or '')
@@ -602,11 +816,16 @@ def add_months(start_date, months):
 
 def get_payment_summary(room, period_key):
     water_bill = WaterBill.query.filter_by(room_id=room.id, month=period_key).first()
-    water_amount = water_bill.amount if water_bill else 0
+    water_amount = decimal_money(water_bill.amount if water_bill else 0)
     pending_bills = PendingBill.query.filter_by(room_id=room.id, month=period_key).all()
-    pending_total = sum(b.amount for b in pending_bills)
-    total_amount = room.rent_amount + water_amount + pending_total
-    total_paid = db.session.query(db.func.coalesce(db.func.sum(Payment.amount), 0)).filter_by(room_id=room.id, month=period_key).scalar()
+    pending_total = sum((decimal_money(b.amount) for b in pending_bills), Decimal('0'))
+    total_amount = decimal_money(room.rent_amount) + water_amount + pending_total
+    total_paid = decimal_money(
+        db.session.query(db.func.coalesce(db.func.sum(Payment.amount), 0)).filter_by(
+            room_id=room.id,
+            month=period_key,
+        ).scalar()
+    )
     return {
         'water_bill': water_bill,
         'pending_bills': pending_bills,
@@ -654,6 +873,16 @@ def toggle_maintenance():
 def maintenance_status():
     return {"maintenance": is_maintenance_on()}
 
+
+@app.route('/health')
+def health():
+    try:
+        db.session.execute(db.text('SELECT 1'))
+        return jsonify({'status': 'ok'})
+    except SQLAlchemyError:
+        app.logger.exception('Health check database query failed')
+        return jsonify({'status': 'error'}), 503
+
 @app.route('/')
 def home():
     return redirect(url_for('login'))
@@ -663,6 +892,9 @@ def login():
     if request.method == 'POST':
         email = request.form.get('email', '').strip().lower()
         password = request.form.get('password', '')
+        if is_rate_limited(f'login:{request.remote_addr}:{email}', limit=8):
+            flash('Too many login attempts. Try again later.')
+            return render_template('login.html')
         if admin_credentials_valid(email, password):
             logout_user()
             session['is_super_admin'] = True
@@ -722,6 +954,12 @@ def register():
             flash('Enter a valid Kenyan phone number, such as 07XXXXXXXX or 01XXXXXXXX.')
             return render_template(
                 'register.html', landlords=landlords, google_registration=bool(google_registration),
+                form_values=form_values,
+            )
+        if not google_registration and not password_is_strong(password):
+            flash('Password must contain at least 8 characters, including uppercase, lowercase, and a number.')
+            return render_template(
+                'register.html', landlords=landlords, google_registration=False,
                 form_values=form_values,
             )
         if not google_registration and password != request.form.get('confirm_password', ''):
@@ -830,8 +1068,8 @@ def reset_password():
             flash('The temporary password is incorrect. Please use the password provided by your landlord.')
             return render_template('reset_password.html')
 
-        if len(new_password) < 6:
-            flash('New password must be at least 6 characters long.')
+        if not password_is_strong(new_password):
+            flash('New password must contain at least 8 characters, including uppercase, lowercase, and a number.')
             return render_template('reset_password.html')
 
         if new_password != confirm_password:
@@ -848,19 +1086,27 @@ def reset_password():
 
 @app.route('/forgot_password', methods=['GET', 'POST'])
 def forgot_password():
-    token_value = None
     if request.method == 'POST':
         email = request.form.get('email', '').strip().lower()
+        if is_rate_limited(f'reset:{request.remote_addr}:{email}', limit=5):
+            flash('Too many password reset requests. Try again later.')
+            return render_template('forgot_password.html')
         user = User.query.filter_by(email=email).first()
         if user:
             token_value = secrets.token_urlsafe(32)
-            user.password_reset_token = token_value
-            user.password_reset_expires = datetime.utcnow() + timedelta(hours=1)
+            user.password_reset_token = sha256_token(token_value)
+            user.password_reset_expires = utcnow() + timedelta(hours=1)
             db.session.commit()
-            flash(f'Password reset token created for {user.email}. Use the token below to reset your password.')
+            reset_url = url_for('reset_password_token', token=token_value, _external=True)
+            send_email(
+                user.email,
+                'BomaManager password reset',
+                f'Use this password reset link. It expires in one hour:\n{reset_url}',
+            )
+            flash('If an account exists for that email, reset instructions have been sent.')
         else:
-            flash('No account found with that email.')
-    return render_template('forgot_password.html', token=token_value)
+            flash('If an account exists for that email, reset instructions have been sent.')
+    return render_template('forgot_password.html')
 
 @app.route('/reset_password_token', methods=['GET', 'POST'])
 def reset_password_token():
@@ -871,15 +1117,15 @@ def reset_password_token():
         if not token:
             flash('A reset token is required.')
             return render_template('reset_password_token.html', token=token)
-        if len(new_password) < 6:
-            flash('New password must be at least 6 characters long.')
+        if not password_is_strong(new_password):
+            flash('New password must contain at least 8 characters, including uppercase, lowercase, and a number.')
             return render_template('reset_password_token.html', token=token)
         if new_password != confirm_password:
             flash('Passwords do not match.')
             return render_template('reset_password_token.html', token=token)
 
-        user = User.query.filter_by(password_reset_token=token).first()
-        if not user or not user.password_reset_expires or user.password_reset_expires < datetime.utcnow():
+        user = User.query.filter_by(password_reset_token=sha256_token(token)).first()
+        if not user or not user.password_reset_expires or user.password_reset_expires < utcnow():
             flash('This reset token is invalid or expired.')
             return render_template('reset_password_token.html', token=token)
 
@@ -928,7 +1174,7 @@ def choose_role():
         return redirect(url_for('dashboard'))
     return render_template('choose_role.html')
 
-@app.route("/set_role/<role>", methods=['GET', 'POST'])
+@app.route("/set_role/<role>", methods=['POST'])
 @login_required
 def set_role(role):
     if role not in ['landlord', 'tenant']:
@@ -1476,13 +1722,13 @@ def landlord_reports():
     monthly_totals = {}
     for offset in range(6):
         month_date = add_months(first_month, offset)
-        monthly_totals[month_date.strftime('%Y-%m')] = 0.0
+        monthly_totals[month_date.strftime('%Y-%m')] = Decimal('0')
     for payment in payments:
         key = payment.date_paid.strftime('%Y-%m')
-        monthly_totals[key] = monthly_totals.get(key, 0) + payment.amount
+        monthly_totals[key] = monthly_totals.get(key, Decimal('0')) + decimal_money(payment.amount)
 
     outstanding_rows = []
-    outstanding_total = 0.0
+    outstanding_total = Decimal('0')
     for room in rooms:
         period = get_billing_period(room)
         if not room.tenant or not period:
@@ -1991,11 +2237,12 @@ def add_tenant():
             flash('Email already exists.')
             return render_template('add_tenant.html')
 
+        temporary_password = secrets.token_urlsafe(12)
         tenant = User(
             email=email,
             name=name,
             contact_number=normalized_contact or contact_number,
-            password=bcrypt.generate_password_hash('temp123').decode('utf-8'),
+            password=bcrypt.generate_password_hash(temporary_password).decode('utf-8'),
             role='tenant',
             landlord_id=current_user.id,
             is_landlord=False,
@@ -2003,7 +2250,12 @@ def add_tenant():
         )
         db.session.add(tenant)
         db.session.commit()
-        flash(f'Tenant {name} added! Temporary password: temp123. They must change it on first login.')
+        send_email(
+            email,
+            'Your BomaManager tenant account',
+            f'Your temporary password is: {temporary_password}\nChange it after your first login.',
+        )
+        flash(f'Tenant {name} added! A temporary password was generated; use the secure reset or contact workflow.')
         return redirect(url_for('dashboard'))
 
     return render_template('add_tenant.html')
@@ -2049,6 +2301,41 @@ def mark_rent_paid(room_id):
     else:
         flash(f'Room {room.room_number} is already marked as paid for {current_period["label"]}.')
     return redirect_after_property_payment(room)
+
+@app.route('/payments/<int:payment_id>/reverse', methods=['POST'])
+@login_required
+@subscription_required
+def reverse_payment(payment_id):
+    if current_user.role != 'landlord':
+        return "Access Denied", 403
+    payment = Payment.query.join(Room).join(Property).filter(
+        Payment.id == payment_id,
+        Property.landlord_id == current_user.id,
+    ).first_or_404()
+    if PaymentReversal.query.filter_by(payment_id=payment.id).first():
+        flash('This payment has already been reversed.', 'warning')
+        return redirect(url_for('payment_history'))
+    reason = request.form.get('reason', '').strip()
+    if len(reason) < 3:
+        flash('Enter a reason for reversing this payment.', 'warning')
+        return redirect(url_for('payment_history'))
+    db.session.add(PaymentReversal(
+        payment_id=payment.id,
+        reversed_by_id=current_user.id,
+        reason=reason,
+    ))
+    db.session.delete(payment)
+    db.session.commit()
+    create_tenant_notification(
+        tenant_id=payment.tenant_id,
+        category='payment_reversed',
+        title='Payment reversed',
+        message=f'A payment of Ksh {payment.amount:.2f} for {payment.month} was reversed.',
+    )
+    db.session.commit()
+    flash('Payment reversed and recorded in the audit log.', 'success')
+    return redirect(url_for('payment_history'))
+
 
 @app.route('/mark_rent_unpaid/<int:room_id>', methods=['POST'])
 @login_required
@@ -2111,9 +2398,11 @@ def add_property():
             room_start = 1
 
         try:
-            rent_amount = float(rent_amount)
+            rent_amount = Decimal(rent_amount)
         except (TypeError, ValueError):
-            rent_amount = 0
+            rent_amount = Decimal('0')
+        except InvalidOperation:
+            rent_amount = Decimal('0')
 
         if not property_name or not location:
             flash('Property name and location are required.')
@@ -2175,8 +2464,8 @@ def edit_room(room_id):
         return "Access Denied"
     if request.method == 'POST':
         try:
-            rent_amount = float(request.form.get('rent', ''))
-        except (TypeError, ValueError):
+            rent_amount = Decimal(request.form.get('rent', ''))
+        except (InvalidOperation, TypeError, ValueError):
             flash('Enter a valid rent amount.')
             return render_template('add_room.html', prop=room.property, room=room)
         if rent_amount <= 0:
@@ -2219,9 +2508,9 @@ def add_room(prop_id):
     if request.method == 'POST':
         room_number = request.form.get('room_number', '').strip()
         try:
-            rent_amount = float(request.form.get('rent', ''))
-        except (TypeError, ValueError):
-            rent_amount = 0
+            rent_amount = Decimal(request.form.get('rent', ''))
+        except (InvalidOperation, TypeError, ValueError):
+            rent_amount = Decimal('0')
         if not room_number or rent_amount <= 0:
             flash('Enter a room number and a valid rent amount.')
             return render_template('add_room.html', prop=prop)
@@ -2273,8 +2562,18 @@ def water_bill(room_id):
     period_key = current_period['key']
     bill = WaterBill.query.filter_by(room_id=room.id, month=period_key).first()
     if request.method == 'POST':
-        units_used = float(request.form['units_used'])
-        rate_per_unit = float(request.form['rate_per_unit'])
+        try:
+            units_used = Decimal(request.form['units_used'])
+            rate_per_unit = Decimal(request.form['rate_per_unit'])
+        except (InvalidOperation, KeyError, TypeError, ValueError):
+            flash('Enter valid water units and rate.')
+            return render_template(
+                'water_bill.html',
+                room=room,
+                bill=bill,
+                current_period=current_period,
+                return_url=property_page_return_url(room),
+            )
         if units_used < 0 or rate_per_unit < 0:
             flash('Water units and rate cannot be negative.')
             return render_template(
@@ -2336,8 +2635,8 @@ def pending_bill(room_id):
         amount = request.form.get('amount', '0').strip()
         note = request.form.get('note', '').strip()
         try:
-            amount_value = float(amount)
-        except (TypeError, ValueError):
+            amount_value = Decimal(amount)
+        except (InvalidOperation, TypeError, ValueError):
             flash('Enter a valid amount for the pending bill.')
             return render_template(
                 'pending_bill.html',
@@ -2445,7 +2744,7 @@ def update_assignment_date(room_id):
         return redirect(url_for('dashboard'))
     return render_template('update_assignment_date.html', room=room)
 
-@app.route('/vacate_room/<int:room_id>')
+@app.route('/vacate_room/<int:room_id>', methods=['POST'])
 @login_required
 @subscription_required
 def vacate_room(room_id):
@@ -2593,6 +2892,9 @@ def stk_push(room_id):
 
 @app.route('/api/mpesa/callback', methods=['POST'])
 def mpesa_callback():
+    if not mpesa_callback_source_allowed():
+        app.logger.warning('Rejected M-Pesa callback from unapproved source %s', request.remote_addr)
+        return jsonify({"ResultCode": 0, "ResultDesc": "Accepted"})
     accepted = {"ResultCode": 0, "ResultDesc": "Accepted"}
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -2665,7 +2967,7 @@ def mpesa_callback():
         return jsonify(accepted)
 
     payment = Payment(
-        amount=float(payment_amount),
+        amount=payment_amount,
         month=attempt.month,
         room_id=attempt.room_id,
         tenant_id=attempt.tenant_id,
@@ -2800,7 +3102,7 @@ def submit_payment_proof(room_id):
         return redirect(url_for('pay_rent', room_id=room.id))
 
     proof = PaymentProof(
-        amount=float(amount),
+        amount=amount,
         month=current_period['key'],
         reference=reference or None,
         message=message or None,
@@ -2860,7 +3162,7 @@ def approve_payment_proof(proof_id):
         return redirect(url_for('dashboard'))
 
     db.session.add(Payment(
-        amount=float(amount),
+        amount=amount,
         month=proof.month,
         room_id=proof.room_id,
         tenant_id=proof.tenant_id,
@@ -2961,6 +3263,57 @@ def payment_proof_image(proof_id):
     response.headers['X-Content-Type-Options'] = 'nosniff'
     return response
 
+@app.route('/verify-phone', methods=['GET', 'POST'])
+@login_required
+def verify_phone():
+    if request.method == 'POST':
+        if 'send_code' in request.form:
+            if not current_user.contact_number:
+                flash('Add a phone number in your profile first.', 'warning')
+                return redirect(url_for('update_contact'))
+            code = f'{secrets.randbelow(900000) + 100000}'
+            challenge = RegistrationPhoneChallenge(
+                challenge_id=secrets.token_urlsafe(32),
+                email=current_user.email,
+                phone=current_user.contact_number,
+                code_digest=sha256_token(code),
+                expires_at=utcnow() + timedelta(minutes=10),
+            )
+            db.session.add(challenge)
+            db.session.commit()
+            send_sms(
+                current_user.contact_number,
+                f'Your BomaManager verification code is {code}. It expires in 10 minutes.',
+            )
+            session['phone_challenge_id'] = challenge.challenge_id
+            flash('A verification code was sent if SMS delivery is configured.', 'success')
+        else:
+            challenge_id = session.get('phone_challenge_id')
+            challenge = RegistrationPhoneChallenge.query.filter_by(
+                challenge_id=challenge_id,
+                consumed_at=None,
+            ).first()
+            code = request.form.get('code', '').strip()
+            if (
+                not challenge
+                or challenge.attempts >= 5
+                or challenge.expires_at < utcnow()
+                or not hmac.compare_digest(challenge.code_digest, sha256_token(code))
+            ):
+                if challenge:
+                    challenge.attempts += 1
+                    db.session.commit()
+                flash('The verification code is invalid or expired.', 'error')
+            else:
+                challenge.consumed_at = utcnow()
+                current_user.phone_verified = True
+                db.session.commit()
+                session.pop('phone_challenge_id', None)
+                flash('Phone number verified.', 'success')
+                return redirect(url_for('dashboard'))
+    return render_template('verify_phone.html')
+
+
 @app.route('/payment_history')
 @login_required
 def payment_history():
@@ -2976,7 +3329,7 @@ def payment_history():
         for payment in payments:
             water_bill = WaterBill.query.filter_by(room_id=payment.room_id, month=payment.month).first()
             rent_amount = payment.room.rent_amount
-            water_amount = water_bill.amount if water_bill else 0
+            water_amount = decimal_money(water_bill.amount if water_bill else 0)
             row = {
                 'payment': payment,
                 'rent_amount': rent_amount,
@@ -2985,7 +3338,10 @@ def payment_history():
                 'payment_method': 'Cash' if payment.mpesa_code == 'CASH' else 'M-Pesa'
             }
             payment_rows.append(row)
-            monthly_collections[payment.month] = monthly_collections.get(payment.month, 0) + payment.amount
+            monthly_collections[payment.month] = (
+                monthly_collections.get(payment.month, Decimal('0'))
+                + decimal_money(payment.amount)
+            )
         return render_template(
             'payment_history.html',
             payments=payments,
@@ -3115,12 +3471,23 @@ def bank_subscription_payment():
         flash('Enter the bank transfer reference so we can confirm your payment.', 'danger')
         return redirect(url_for('subscription_page'))
 
-    session['bank_payment_reference'] = reference
-    flash('Bank payment details received. Your subscription will activate after the transfer is confirmed.', 'success')
+    amount = Decimal('500' if plan == 'basic' else '1000')
+    payment = BankSubscriptionPayment(
+        user_id=current_user.id,
+        plan=plan,
+        amount=amount,
+        reference=reference,
+    )
+    db.session.add(payment)
+    db.session.commit()
+    flash('Bank payment submitted for administrator confirmation.', 'success')
     return redirect(url_for('subscription_page'))
 
 @app.route('/api/mpesa/callback/subscription', methods=['POST'])
 def subscription_callback():
+    if not mpesa_callback_source_allowed():
+        app.logger.warning('Rejected subscription callback from unapproved source %s', request.remote_addr)
+        return jsonify({"ResultCode": 0, "ResultDesc": "Accepted"})
     try:
         data = request.get_json(silent=True) or {}
         cb = data['Body']['stkCallback']
@@ -3248,7 +3615,7 @@ def subscription_callback():
         app.logger.exception('Database error processing subscription callback')
         return jsonify({"ResultCode": 1, "ResultDesc": "Payment processing failed"}), 500
     return jsonify({"ResultCode": 0, "ResultDesc": "Accepted"})
-@app.route('/logout')
+@app.route('/logout', methods=['POST'])
 @login_required
 def logout():
     logout_user()

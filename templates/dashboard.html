@@ -37,7 +37,10 @@
                     <option value="contrast">High contrast</option>
                 </select>
             </label>
-            <a href="{{ url_for('logout') }}" class="logout-link">Log out</a>
+            <form method="POST" action="{{ url_for('logout') }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="logout-link">Log out</button>
+            </form>
         </div>
     </header>
 
@@ -392,7 +395,10 @@
                     </details>
                     <div class="room-quick-actions">
                     {% if r.tenant %}
-                        <a class="btn btn-danger room-vacate-action" href="{{ url_for('vacate_room', room_id=r.id) }}">Vacate</a>
+                        <form method="POST" action="{{ url_for('vacate_room', room_id=r.id) }}" onsubmit="return confirm('Vacate Room {{ r.room_number }} and remove its tenant assignment?');">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                            <button class="btn btn-danger room-vacate-action" type="submit">Vacate</button>
+                        </form>
                         <a class="btn secondary-action room-bill-action" href="{{ url_for('pending_bill', room_id=r.id) }}">Add pending bill</a>
                         {% if payments_by_room.get(r.id) and payments_by_room[r.id]['balance'] == 0 %}
                             <form method="POST" action="{{ url_for('mark_rent_unpaid', room_id=r.id) }}">

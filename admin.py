@@ -89,7 +89,7 @@ def admin_login():
 @admin_bp.route('/admin/dashboard')
 @admin_required
 def admin_dashboard():
-    from app import AuditLog, Payment, Property, Room, User, db
+    from app import AuditLog, BankSubscriptionPayment, Payment, Property, Room, User, db
     from maintenance import is_maintenance_on
 
     search = request.args.get('q', '').strip()
@@ -121,6 +121,9 @@ def admin_dashboard():
     recent_payments = Payment.query.order_by(Payment.date_paid.desc()).limit(20).all()
     audit_logs = AuditLog.query.order_by(AuditLog.created_at.desc()).limit(12).all()
     maintenance_state = is_maintenance_on()
+    bank_payments = BankSubscriptionPayment.query.filter_by(status='pending').order_by(
+        BankSubscriptionPayment.submitted_at.asc()
+    ).all()
 
     return render_template('admin_dashboard.html',
                          total_landlords=len(landlord_rows),
@@ -133,7 +136,8 @@ def admin_dashboard():
                          audit_logs=audit_logs,
                          search=search,
                          status=status,
-                         maintenance=maintenance_state)
+                         maintenance=maintenance_state,
+                         bank_payments=bank_payments)
 
 @admin_bp.route('/admin/landlord/<int:user_id>')
 @admin_required
@@ -159,7 +163,7 @@ def landlord_detail(user_id):
         room_count=len(rooms),
     )
 
-@admin_bp.route('/admin/logout')
+@admin_bp.route('/admin/logout', methods=['POST'])
 def admin_logout():
     session.pop('is_super_admin', None)
     session.pop('role', None)
@@ -252,6 +256,52 @@ def reset_landlord_password(user_id):
     db.session.commit()
     flash(f'Temporary password for {landlord.email}: {temporary_password}', 'warning')
     return redirect(url_for('admin.admin_dashboard'))
+
+@admin_bp.route('/admin/bank-payment/<int:payment_id>/approve', methods=['POST'])
+@admin_required
+def approve_bank_subscription(payment_id):
+    from app import BankSubscriptionPayment, AuditLog, User, db
+
+    payment = db.session.get(BankSubscriptionPayment, payment_id)
+    if not payment or payment.status != 'pending':
+        flash('This bank payment has already been reviewed.', 'error')
+        return redirect(url_for('admin.admin_dashboard'))
+    landlord = db.session.get(User, payment.user_id)
+    if not landlord or landlord.role != 'landlord':
+        flash('The landlord account is no longer available.', 'error')
+        return redirect(url_for('admin.admin_dashboard'))
+    landlord.subscription_status = 'active'
+    landlord.subscription_plan = payment.plan
+    landlord.subscription_expiry = datetime.utcnow() + timedelta(days=30)
+    landlord.subscription_admin_updated_at = datetime.utcnow()
+    payment.status = 'approved'
+    payment.reviewed_at = datetime.utcnow()
+    payment.reviewed_by = session.get('admin_email', 'super admin')
+    record_admin_action(db, AuditLog, f'Approved bank {payment.plan} subscription payment', landlord.email)
+    db.session.commit()
+    flash('Bank subscription payment approved.', 'success')
+    return redirect(url_for('admin.admin_dashboard'))
+
+
+@admin_bp.route('/admin/bank-payment/<int:payment_id>/reject', methods=['POST'])
+@admin_required
+def reject_bank_subscription(payment_id):
+    from app import BankSubscriptionPayment, AuditLog, User, db
+
+    payment = db.session.get(BankSubscriptionPayment, payment_id)
+    if not payment or payment.status != 'pending':
+        flash('This bank payment has already been reviewed.', 'error')
+        return redirect(url_for('admin.admin_dashboard'))
+    landlord = db.session.get(User, payment.user_id)
+    payment.status = 'rejected'
+    payment.reviewed_at = datetime.utcnow()
+    payment.reviewed_by = session.get('admin_email', 'super admin')
+    if landlord:
+        record_admin_action(db, AuditLog, 'Rejected bank subscription payment', landlord.email)
+    db.session.commit()
+    flash('Bank subscription payment rejected.', 'warning')
+    return redirect(url_for('admin.admin_dashboard'))
+
 
 @admin_bp.route('/admin/landlord/<int:user_id>/delete', methods=['POST'])
 @admin_required

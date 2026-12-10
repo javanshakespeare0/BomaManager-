@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.db
+*.sqlite*
+instance/uploads/
+instance/maintenance_uploads/
+instance/payment_proofs/
+.env
+.env.*
+backups/

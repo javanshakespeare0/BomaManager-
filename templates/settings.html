@@ -24,6 +24,7 @@
     {% endwith %}
 
     <form method="POST" class="payment-form">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
       <div class="payment-section">
         <h2>M-Pesa</h2>
         <label for="mpesa_type">M-Pesa option</label>

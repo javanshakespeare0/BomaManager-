@@ -104,7 +104,10 @@
         <div><p>Super admin</p><h1>BomaManager overview</h1></div>
       </div>
       <div>
-        <a href="{{ url_for('admin.admin_logout') }}">Log out</a>
+        <form method="POST" action="{{ url_for('admin.admin_logout') }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <button type="submit">Log out</button>
+        </form>
       </div>
     </header>
     <nav class="admin-tabs" aria-label="Admin dashboard sections">
@@ -126,6 +129,38 @@
       <div class="stat">Tenants<strong>{{ total_tenants }}</strong></div>
       <div class="stat">Occupied rooms<strong>{{ occupied_rooms }}</strong></div>
     </div>
+    {% if bank_payments %}
+    <section id="bank-payments">
+      <div class="section-heading">
+        <div><h2>Pending bank subscriptions</h2><p class="muted">Confirm transfers before activating a subscription.</p></div>
+        <span class="muted">{{ bank_payments|length }} pending</span>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Landlord</th><th>Plan</th><th>Amount</th><th>Reference</th><th>Submitted</th><th>Actions</th></tr></thead>
+        <tbody>
+        {% for payment in bank_payments %}
+          <tr>
+            <td>{{ payment.user.email }}</td>
+            <td>{{ payment.plan|title }}</td>
+            <td>Ksh {{ payment.amount }}</td>
+            <td>{{ payment.reference }}</td>
+            <td>{{ payment.submitted_at.strftime('%d %b %Y') }}</td>
+            <td>
+              <form method="POST" action="{{ url_for('admin.approve_bank_subscription', payment_id=payment.id) }}" style="display:inline">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <button type="submit">Approve</button>
+              </form>
+              <form method="POST" action="{{ url_for('admin.reject_bank_subscription', payment_id=payment.id) }}" style="display:inline">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <button type="submit">Reject</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+    {% endif %}
     <section id="landlords">
       <div class="section-heading">
         <div><h2>Landlord portfolios</h2><p class="muted">Open a landlord to inspect their properties, rooms, tenants, and payments.</p></div>

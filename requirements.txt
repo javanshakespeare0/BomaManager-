@@ -9,3 +9,6 @@ psycopg[binary]==3.2.10
 requests==2.34.2
 SQLAlchemy==2.0.52
 Werkzeug==3.1.8
+Flask-Migrate==4.1.0
+alembic==1.17.2
+africastalking==2.0.3

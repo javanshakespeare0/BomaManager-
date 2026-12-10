@@ -27,6 +27,7 @@
         <p class="eyebrow">Current period</p>
         <h3>{{ current_period.label }}</h3>
         <form method="POST" class="subscription-form">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
             <label for="title">Bill title</label>
             <input type="text" name="title" id="title" value="{{ bill.title if bill else 'Miscellaneous bill' }}" required>
 

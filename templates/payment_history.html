@@ -31,6 +31,12 @@
                     <span class="payment-total">Total paid <b>Ksh {{ row.total_amount }}</b></span>
                 </div>
                 <p class="muted">Paid on {{ p.date_paid.strftime('%d %b %Y') }}</p>
+                <form method="POST" action="{{ url_for('reverse_payment', payment_id=p.id) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <label for="reverse-{{ p.id }}">Reason</label>
+                    <input id="reverse-{{ p.id }}" name="reason" required minlength="3" maxlength="255">
+                    <button type="submit" class="btn btn-danger">Reverse payment</button>
+                </form>
             </div>
             {% endfor %}
         {% else %}

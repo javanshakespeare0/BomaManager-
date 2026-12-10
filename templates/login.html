@@ -26,6 +26,7 @@
         {% endwith %}
 
         <form method="POST">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
             <input type="email" name="email" placeholder="Email" autocomplete="username" required>
             <div class="password-field">
                 <input type="password" id="login-password" name="password" placeholder="Password" autocomplete="current-password" required>

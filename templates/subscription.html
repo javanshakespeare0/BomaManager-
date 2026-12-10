@@ -82,6 +82,7 @@
         <details class="payment-method" open>
           <summary>M-Pesa</summary>
           <form action="{{ url_for('pay_subscription') }}" method="POST" class="subscription-form">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="plan" value="basic">
             <label for="basic-phone">M-Pesa phone number</label>
             <input type="tel" id="basic-phone" name="phone" inputmode="numeric" placeholder="07XXXXXXXX" required>
@@ -92,6 +93,7 @@
           <summary>Bank transfer</summary>
           <div class="bank-instructions">Transfer Ksh 500 to the bank account provided by BomaManager support, then submit the transfer reference below.</div>
           <form action="{{ url_for('bank_subscription_payment') }}" method="POST" class="subscription-form">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="plan" value="basic">
             <label for="basic-reference">Transfer reference</label>
             <input type="text" id="basic-reference" name="reference" placeholder="Bank reference number" required>
@@ -121,6 +123,7 @@
         <details class="payment-method" open>
           <summary>M-Pesa</summary>
           <form action="{{ url_for('pay_subscription') }}" method="POST" class="subscription-form">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="plan" value="pro">
             <label for="pro-phone">M-Pesa phone number</label>
             <input type="tel" id="pro-phone" name="phone" inputmode="numeric" placeholder="07XXXXXXXX" required>
@@ -131,6 +134,7 @@
           <summary>Bank transfer</summary>
           <div class="bank-instructions">Transfer Ksh 1,000 to the bank account provided by BomaManager support, then submit the transfer reference below.</div>
           <form action="{{ url_for('bank_subscription_payment') }}" method="POST" class="subscription-form">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="plan" value="pro">
             <label for="pro-reference">Transfer reference</label>
             <input type="text" id="pro-reference" name="reference" placeholder="Bank reference number" required>

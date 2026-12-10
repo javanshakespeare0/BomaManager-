@@ -12,6 +12,7 @@
 <div class="container">
     <h1>{{ 'Edit Room' if room else 'Add Room' }} {{ 'in ' + prop.name if room else 'to ' + prop.name }}</h1>
     <form method="POST">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
         <input type="text" name="room_number" placeholder="Room Number e.g. A1" value="{{ room.room_number if room else '' }}" {% if room %}readonly{% endif %} required>
         <input type="number" name="rent" placeholder="Rent Amount" value="{{ room.rent_amount if room else '' }}" min="1" step="0.01" required>
         <button type="submit">{{ 'Save rent amount' if room else 'Add Room' }}</button>

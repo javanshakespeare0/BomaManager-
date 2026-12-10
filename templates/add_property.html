@@ -23,6 +23,7 @@
     {% endwith %}
 
     <form method="POST" class="property-grid">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
         <label>
             <span>Property type</span>
             <select name="property_type" id="property_type" required>

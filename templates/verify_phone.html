@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verify phone · BomaManager</title>
+</head>
+<body>
+  <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}<p role="alert">{{ message }}</p>{% endfor %}
+    {% endwith %}
+    <h1>Verify your phone number</h1>
+    <p>{{ current_user.contact_number or 'No phone number configured' }}</p>
+    <form method="POST">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <button type="submit" name="send_code" value="1">Send verification code</button>
+    </form>
+    <form method="POST">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <label for="code">Code</label>
+      <input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" required>
+      <button type="submit">Verify</button>
+    </form>
+  </main>
+</body>
+</html>

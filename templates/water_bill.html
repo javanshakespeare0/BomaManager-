@@ -19,6 +19,7 @@
     {% endwith %}
 
     <form method="POST">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
         <label for="units_used">Water units used</label>
         <input type="number" name="units_used" id="units_used" min="0" step="0.01" value="{{ bill.units_used if bill else '' }}" required>
 

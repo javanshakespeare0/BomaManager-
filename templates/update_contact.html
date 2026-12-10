@@ -15,6 +15,7 @@
       {% if messages %}<div class="flash">{{ messages[0] }}</div>{% endif %}
     {% endwith %}
     <form method="POST">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
         <label for="contact_number">Contact number</label>
         <input type="tel" name="contact_number" id="contact_number" value="{{ current_user.contact_number or '' }}" placeholder="e.g. 0712345678" maxlength="30" {% if current_user.role == 'tenant' %}required{% endif %}>
         <button type="submit">Save Contact</button>

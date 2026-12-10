@@ -26,6 +26,7 @@
 
         <p class="helper-text">{% if google_registration %}Choose your account type to finish setting up your account.{% else %}Create an account with your name and email, or continue with Google.{% endif %}</p>
         <form method="POST" id="registration-form">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
             {% if google_registration %}
                 <label for="name">Name</label>
                 <input type="text" id="name" name="name" value="{{ form_values.get('name', '') }}" readonly required maxlength="100">

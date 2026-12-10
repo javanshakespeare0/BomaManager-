@@ -153,7 +153,10 @@
                                             {% else %}
                                                 <span class="location-room-setup-note">Set an assignment date to edit this room's current bill.</span>
                                             {% endif %}
-                                            <a class="btn btn-danger" href="{{ url_for('vacate_room', room_id=room.id) }}" onclick="return confirm('Vacate Room {{ room.room_number }} and remove its tenant assignment?');">Vacate</a>
+                                            <form method="POST" action="{{ url_for('vacate_room', room_id=room.id) }}" onsubmit="return confirm('Vacate Room {{ room.room_number }} and remove its tenant assignment?');">
+                                                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                                                <button class="btn btn-danger" type="submit">Vacate</button>
+                                            </form>
                                         {% else %}
                                             <a class="btn primary-action" href="{{ url_for('assign_tenant', room_id=room.id) }}">Assign tenant</a>
                                         {% endif %}
