@@ -1296,6 +1296,42 @@ def dashboard():
                 item.created_at,
             )
         )
+        attention_by_room = {}
+        for room in landlord_rooms:
+            room_attention = []
+            period = current_period_by_room.get(room.id)
+            summary = payments_by_room.get(room.id)
+            if (
+                room.tenant
+                and period
+                and summary
+                and summary['balance'] > 0
+            ):
+                room_attention.append({
+                    'kind': 'rent',
+                    'label': 'Rent payment overdue' if period['due_at'] <= now else 'Rent balance outstanding',
+                    'detail': f"Ksh {summary['balance']:.2f} remains for {period['label']}",
+                })
+            room_attention.extend(
+                {
+                    'kind': 'payment-proof',
+                    'label': 'Payment proof needs review',
+                    'detail': f"Ksh {proof.amount:.2f} submitted for {proof.month}",
+                }
+                for proof in pending_payment_proofs
+                if proof.room_id == room.id
+            )
+            room_attention.extend(
+                {
+                    'kind': 'maintenance',
+                    'label': f'{item.priority.title()} maintenance request',
+                    'detail': item.title,
+                }
+                for item in maintenance_followups
+                if item.room_id == room.id
+            )
+            if room_attention:
+                attention_by_room[room.id] = room_attention
         attention_items = []
         for item in maintenance_followups:
             priority = priority_order.get(item.priority, 2)
@@ -1354,6 +1390,7 @@ def dashboard():
             properties=properties,
             rooms_by_property=rooms_by_property,
             room_counts_by_property=room_counts_by_property,
+            attention_by_room=attention_by_room,
             tenants=tenants,
             room_requests=room_requests,
             pending_payment_proofs=pending_payment_proofs,
@@ -1465,6 +1502,66 @@ def dashboard():
         my_room_requests=my_room_requests,
         tenant_notifications=tenant_notifications,
         payment_progress=payment_progress,
+    )
+
+
+@app.route('/rooms/<int:room_id>/workspace')
+@login_required
+@subscription_required
+def room_workspace(room_id):
+    if current_user.role != 'landlord':
+        return "Access Denied", 403
+    room = Room.query.join(Property).filter(
+        Room.id == room_id,
+        Property.landlord_id == current_user.id,
+    ).first_or_404()
+    current_period = get_billing_period(room)
+    summary = get_payment_summary(room, current_period['key']) if current_period else None
+    payments = Payment.query.filter_by(room_id=room.id).order_by(
+        Payment.date_paid.desc()
+    ).limit(100).all()
+    payment_proofs = PaymentProof.query.filter_by(room_id=room.id).order_by(
+        PaymentProof.created_at.desc()
+    ).all()
+    water_bills = WaterBill.query.filter_by(room_id=room.id).order_by(
+        WaterBill.month.desc()
+    ).all()
+    pending_bills = PendingBill.query.filter_by(room_id=room.id).order_by(
+        PendingBill.month.desc(),
+        PendingBill.created_at.desc(),
+    ).all()
+    maintenance_requests = MaintenanceRequest.query.filter_by(
+        room_id=room.id,
+    ).order_by(MaintenanceRequest.created_at.desc()).all()
+    reminders = PaymentReminder.query.filter_by(room_id=room.id).order_by(
+        PaymentReminder.created_at.desc()
+    ).limit(50).all()
+    room_requests = RoomRequest.query.filter_by(room_id=room.id).order_by(
+        RoomRequest.requested_at.desc()
+    ).all()
+    room_attention = []
+    if current_period and summary and summary['balance'] > 0:
+        if current_period['due_at'] <= datetime.utcnow():
+            room_attention.append('Rent is past due for the current billing period.')
+        else:
+            room_attention.append('A rent balance remains for the current billing period.')
+    if any(proof.status == 'pending' for proof in payment_proofs):
+        room_attention.append('A tenant payment proof is waiting for review.')
+    if any(item.status in {'open', 'in_progress'} for item in maintenance_requests):
+        room_attention.append('There are maintenance requests that still need follow-up.')
+    return render_template(
+        'room_workspace.html',
+        room=room,
+        current_period=current_period,
+        summary=summary,
+        room_attention=room_attention,
+        payments=payments,
+        payment_proofs=payment_proofs,
+        water_bills=water_bills,
+        pending_bills=pending_bills,
+        maintenance_requests=maintenance_requests,
+        reminders=reminders,
+        room_requests=room_requests,
     )
 
 @app.route('/my-properties')

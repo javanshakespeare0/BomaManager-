@@ -166,7 +166,7 @@ class MaintenanceRequestTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'data-attention-count="2"', response.data)
         self.assertIn(b'All rooms (1)', response.data)
-        self.assertIn(b'aria-label="1 room needs rent follow-up"', response.data)
+        self.assertIn(b'data-workspace-tab="attention"', response.data)
 
     def test_dashboard_all_rooms_includes_vacant_and_occupied_rooms(self):
         with app.app_context():

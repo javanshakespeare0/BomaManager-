@@ -53,6 +53,15 @@
     {% endwith %}
 
     {% if current_user.role == 'landlord' %}
+        <nav class="landlord-workspace-tabs" role="tablist" aria-label="Landlord workspace">
+            <button type="button" role="tab" id="workspace-tab-overview" aria-controls="workspace-panel-overview" aria-selected="true" data-workspace-tab="overview">Overview</button>
+            <button type="button" role="tab" id="workspace-tab-all-rooms" aria-controls="workspace-panel-rooms" aria-selected="false" data-workspace-tab="all">All rooms ({{ total_rooms }})</button>
+            <button type="button" role="tab" id="workspace-tab-occupied" aria-controls="workspace-panel-rooms" aria-selected="false" data-workspace-tab="occupied">Occupied <span>{{ occupied_rooms }}</span></button>
+            <button type="button" role="tab" id="workspace-tab-vacant" aria-controls="workspace-panel-rooms" aria-selected="false" data-workspace-tab="vacant">Vacant <span>{{ vacant_rooms }}</span></button>
+            <button type="button" role="tab" id="workspace-tab-attention" aria-controls="workspace-panel-attention" aria-selected="false" data-workspace-tab="attention">Needs attention <span>{{ attention_count }}</span></button>
+            <button type="button" role="tab" id="workspace-tab-tenants" aria-controls="workspace-panel-tenants" aria-selected="false" data-workspace-tab="tenants">Tenants <span>{{ tenants|length }}</span></button>
+        </nav>
+        <div data-dashboard-panel="overview">
         <section class="monthly-collection-bar">
             <div>
                 <p class="eyebrow">{{ current_month_label }}</p>
@@ -106,8 +115,9 @@
                 <a href="{{ url_for('subscription_page') }}" class="btn secondary-action">Manage plan</a>
             </div>
         </section>
+        </div>
 
-        <section class="attention-center" aria-labelledby="attention-center-title">
+        <section class="attention-center" id="workspace-panel-attention" data-dashboard-panel="attention" role="tabpanel" aria-labelledby="workspace-tab-attention" hidden>
             <header class="attention-center-heading">
                 <div>
                     <p class="eyebrow">Daily workflow</p>
@@ -222,7 +232,7 @@
             <span class="attention-feedback" data-copy-feedback role="status" aria-live="polite"></span>
         </section>
 
-        <div class="property-card destination-card">
+        <div class="property-card destination-card" data-dashboard-panel="overview" id="workspace-panel-overview">
             <div class="destination-heading">
                 <div>
                     <p class="eyebrow">Get paid</p>
@@ -249,7 +259,7 @@
             {% endif %}
             <span class="copy-feedback" data-copy-feedback role="status" aria-live="polite"></span>
         </div>
-        <section class="tenant-directory">
+        <section class="tenant-directory" id="workspace-panel-tenants" data-dashboard-panel="tenants" role="tabpanel" aria-labelledby="workspace-tab-tenants" hidden>
             <div class="section-heading">
                 <div>
                     <p class="eyebrow">People</p>
@@ -281,6 +291,7 @@
                 <p class="empty-state">No tenants linked yet.</p>
             {% endif %}
         </section>
+        <section class="landlord-rooms-panel" id="workspace-panel-rooms" data-dashboard-panel="rooms" role="tabpanel" aria-labelledby="workspace-tab-all-rooms" hidden>
         <div class="section-heading">
             <div>
                 <p class="eyebrow">Portfolio</p>
@@ -299,15 +310,6 @@
                     <span>Search your portfolio</span>
                     <input type="search" id="portfolio-search" placeholder="Property, room, tenant or phone" autocomplete="off">
                 </label>
-                <div class="room-filters" role="group" aria-label="Filter rooms">
-                    <button type="button" class="room-filter is-active" data-room-filter="all" aria-pressed="true">All rooms ({{ total_rooms }})</button>
-                    <button type="button" class="room-filter" data-room-filter="due" aria-pressed="false">
-                        Rent due
-                        {% if rent_due_rooms %}<span class="attention-badge" data-attention-count="{{ rent_due_rooms }}" aria-label="{{ rent_due_rooms }} {{ 'room needs' if rent_due_rooms == 1 else 'rooms need' }} rent follow-up">{{ rent_due_rooms }}</span>{% else %}(0){% endif %}
-                    </button>
-                    <button type="button" class="room-filter" data-room-filter="vacant" aria-pressed="false">Vacant ({{ vacant_rooms }})</button>
-                    <button type="button" class="room-filter" data-room-filter="paid" aria-pressed="false">Paid ({{ paid_rooms }})</button>
-                </div>
                 <p class="portfolio-results" data-portfolio-results role="status" aria-live="polite"></p>
             </section>
             {% for p in properties %}
@@ -347,6 +349,13 @@
                         </div>
                     {% endif %}
                     <div class="room-row{% if r.tenant and not payments_by_room.get(r.id) %} unpaid-room{% endif %}" data-dashboard-room data-room-state="{% if not r.tenant %}vacant{% elif payments_by_room.get(r.id) and payments_by_room[r.id]['balance'] == 0 %}paid{% else %}due{% endif %}">
+                        {% if attention_by_room.get(r.id) %}
+                            <a class="room-attention-bar" href="{{ url_for('room_workspace', room_id=r.id) }}">
+                                <span class="room-attention-count">{{ attention_by_room[r.id]|length }} {{ 'item' if attention_by_room[r.id]|length == 1 else 'items' }} need attention</span>
+                                <span>{{ attention_by_room[r.id][0].label }} · {{ attention_by_room[r.id][0].detail }}</span>
+                                <strong>Review room</strong>
+                            </a>
+                        {% endif %}
                         <div class="room-details">
                             <div class="room-main">
                                 <strong>Room {{ r.room_number }}</strong>
@@ -415,6 +424,7 @@
                         </div>
                     </details>
                     <div class="room-quick-actions">
+                    <a class="btn secondary-action room-workspace-action" href="{{ url_for('room_workspace', room_id=r.id) }}">Room workspace</a>
                     {% if r.tenant %}
                         <form method="POST" action="{{ url_for('vacate_room', room_id=r.id) }}" onsubmit="return confirm('Vacate Room {{ r.room_number }} and remove its tenant assignment?');">
                             <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
@@ -445,6 +455,7 @@
         {% else %}
             <div class="empty-state large-empty"><strong>No properties yet</strong><span>Add your first property to get started.</span></div>
         {% endif %}
+        </section>
     
     {% else %}
         <section class="tenant-dashboard-intro" aria-labelledby="tenant-dashboard-title">
@@ -640,12 +651,14 @@
         const landlordDashboard = document.querySelector('.landlord-dashboard');
         if (landlordDashboard) {
             const propertyCards = Array.from(landlordDashboard.querySelectorAll('[data-dashboard-property]'));
-            const roomFilters = Array.from(landlordDashboard.querySelectorAll('[data-room-filter]'));
+            const workspaceTabs = Array.from(landlordDashboard.querySelectorAll('[data-workspace-tab]'));
+            const dashboardPanels = Array.from(landlordDashboard.querySelectorAll('[data-dashboard-panel]'));
             const searchInput = landlordDashboard.querySelector('#portfolio-search');
             const resultsLabel = landlordDashboard.querySelector('[data-portfolio-results]');
             const emptyMessage = landlordDashboard.querySelector('[data-portfolio-empty]');
             const toggleAllButton = landlordDashboard.querySelector('[data-toggle-all]');
             let activeFilter = 'all';
+            let activePanel = 'overview';
 
             function setPropertyExpanded(card, expanded) {
                 const roomList = card.querySelector('.room-list');
@@ -669,7 +682,9 @@
 
                     rooms.forEach(function (room) {
                         const matchesSearch = !query || propertyMatches || room.textContent.toLocaleLowerCase().includes(query);
-                        const matchesFilter = activeFilter === 'all' || room.dataset.roomState === activeFilter;
+                        const matchesFilter = activeFilter === 'all'
+                            || (activeFilter === 'occupied' && room.dataset.roomState !== 'vacant')
+                            || room.dataset.roomState === activeFilter;
                         const isVisible = matchesSearch && matchesFilter;
                         room.hidden = !isVisible;
                         if (isVisible) matchedRooms += 1;
@@ -719,21 +734,58 @@
                 });
             });
 
-            roomFilters.forEach(function (button) {
-                button.addEventListener('click', function () {
-                    activeFilter = button.dataset.roomFilter || 'all';
-                    if (activeFilter === 'all') {
-                        if (searchInput) searchInput.value = '';
-                        propertyCards.forEach(function (card) { setPropertyExpanded(card, true); });
-                    }
-                    roomFilters.forEach(function (filterButton) {
-                        const isActive = filterButton === button;
-                        filterButton.classList.toggle('is-active', isActive);
-                        filterButton.setAttribute('aria-pressed', String(isActive));
-                    });
-                    updatePortfolio();
+            function selectWorkspaceTab(tabName, updateHash) {
+                const tab = workspaceTabs.find(function (item) {
+                    return item.dataset.workspaceTab === tabName;
+                });
+                if (!tab) return;
+                activePanel = ['all', 'occupied', 'vacant'].includes(tabName) ? 'rooms' : tabName;
+                if (activePanel === 'rooms') {
+                    activeFilter = tabName;
+                    if (searchInput) searchInput.value = '';
+                    propertyCards.forEach(function (card) { setPropertyExpanded(card, true); });
+                }
+                workspaceTabs.forEach(function (item) {
+                    const selected = item === tab;
+                    item.setAttribute('aria-selected', String(selected));
+                    item.tabIndex = selected ? 0 : -1;
+                });
+                dashboardPanels.forEach(function (panel) {
+                    panel.hidden = panel.dataset.dashboardPanel !== activePanel;
+                });
+                updatePortfolio();
+                if (updateHash) {
+                    const hash = tabName === 'all' ? 'rooms' : 'workspace-' + tabName;
+                    history.replaceState(null, '', '#' + hash);
+                }
+            }
+
+            workspaceTabs.forEach(function (tab, index) {
+                tab.addEventListener('click', function () {
+                    selectWorkspaceTab(tab.dataset.workspaceTab, true);
+                });
+                tab.addEventListener('keydown', function (event) {
+                    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                    event.preventDefault();
+                    const nextIndex = event.key === 'Home'
+                        ? 0
+                        : event.key === 'End'
+                            ? workspaceTabs.length - 1
+                            : (index + (event.key === 'ArrowRight' ? 1 : -1) + workspaceTabs.length) % workspaceTabs.length;
+                    workspaceTabs[nextIndex].focus();
+                    selectWorkspaceTab(workspaceTabs[nextIndex].dataset.workspaceTab, true);
                 });
             });
+
+            const requestedTab = window.location.hash.replace('#workspace-', '').replace('#', '');
+            selectWorkspaceTab(
+                workspaceTabs.some(function (tab) { return tab.dataset.workspaceTab === requestedTab; })
+                    ? requestedTab
+                    : requestedTab === 'rooms'
+                        ? 'all'
+                        : 'overview',
+                false,
+            );
 
             if (searchInput) searchInput.addEventListener('input', updatePortfolio);
             if (toggleAllButton) {

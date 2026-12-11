@@ -126,6 +126,8 @@ class ProductivityFeatureTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'Needs attention', response.data)
+        self.assertIn(b'data-workspace-tab="occupied"', response.data)
+        self.assertIn(b'data-dashboard-panel="rooms"', response.data)
         self.assertIn(b'Copy reminder', response.data)
         self.assertIn(b'urgent', response.data)
         self.assertIn(b'class="tenant-room-number">Room 101', response.data)
@@ -140,6 +142,66 @@ class ProductivityFeatureTests(unittest.TestCase):
         self.assertLess(portfolio.index(b'Occupied homes'), portfolio.index(b'Room 101'))
         self.assertLess(portfolio.index(b'Room 101'), portfolio.index(b'Available homes'))
         self.assertLess(portfolio.index(b'Available homes'), portfolio.index(b'Room 102'))
+
+    def test_room_workspace_shows_room_records_and_attention(self):
+        with app.app_context():
+            proof = PaymentProof(
+                amount=10000,
+                month=date.today().replace(day=1).isoformat(),
+                reference='BANK-101',
+                message='Transfer submitted',
+                room_id=self.room_id,
+                tenant_id=self.tenant_id,
+            )
+            maintenance = MaintenanceRequest(
+                title='Leaking tap',
+                description='The kitchen tap is leaking.',
+                priority='high',
+                room_id=self.room_id,
+                tenant_id=self.tenant_id,
+            )
+            payment = Payment(
+                amount=2500,
+                month=date.today().replace(day=1).isoformat(),
+                mpesa_code='MPESA-101',
+                room_id=self.room_id,
+                tenant_id=self.tenant_id,
+            )
+            db.session.add_all([proof, maintenance, payment])
+            db.session.commit()
+        self.login_as(self.landlord_id)
+
+        response = self.client.get(f'/rooms/{self.room_id}/workspace')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'Room 101', response.data)
+        self.assertIn(b'Tenant One', response.data)
+        self.assertIn(b'Current billing period', response.data)
+        self.assertIn(b'Payment history', response.data)
+        self.assertIn(b'MPESA-101', response.data)
+        self.assertIn(b'BANK-101', response.data)
+        self.assertIn(b'Leaking tap', response.data)
+        self.assertIn(b'Follow-up needed', response.data)
+        self.assertIn(b'/dashboard#rooms', response.data)
+
+    def test_room_workspace_rejects_rooms_owned_by_another_landlord(self):
+        with app.app_context():
+            other_landlord = User(
+                email='other-landlord@example.test',
+                password='unused',
+                role='landlord',
+                is_landlord=True,
+                subscription_status='active',
+                subscription_expiry=datetime.utcnow() + timedelta(days=30),
+            )
+            db.session.add(other_landlord)
+            db.session.commit()
+            other_landlord_id = other_landlord.id
+        self.login_as(other_landlord_id)
+
+        response = self.client.get(f'/rooms/{self.room_id}/workspace')
+
+        self.assertEqual(response.status_code, 404)
 
     def test_my_properties_groups_locations_and_updates_room_payment_in_place(self):
         with app.app_context():

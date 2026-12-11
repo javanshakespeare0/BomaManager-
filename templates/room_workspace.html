@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {% include '_favicon.html' %}
+    <title>Room {{ room.room_number }} · {{ room.property.name }} - BomaManager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="{{ url_for('static', filename='theme.js') }}"></script>
+</head>
+<body class="room-workspace-page">
+<div class="container room-workspace-shell">
+    {% include '_app_navigation.html' %}
+    <header class="room-workspace-header">
+        <div>
+            <a class="room-workspace-back" href="{{ url_for('dashboard') }}#rooms">&larr; Back to rooms</a>
+            <p class="eyebrow">{{ room.property.name }} · {{ room.property.location }}</p>
+            <h1>Room {{ room.room_number }}</h1>
+            <p class="muted">{{ room.room_type or 'Rental room' }} · Ksh {{ '%.2f'|format(room.rent_amount) }} monthly rent</p>
+        </div>
+        <div class="room-workspace-header-actions">
+            <span class="room-workspace-status {{ 'is-occupied' if room.tenant_id else 'is-vacant' }}">{{ 'Occupied' if room.tenant_id else 'Vacant' }}</span>
+            <a class="btn secondary-action" href="{{ url_for('edit_room', room_id=room.id) }}">Edit room</a>
+        </div>
+    </header>
+
+    {% with messages = get_flashed_messages() %}
+        {% if messages %}<div class="flash">{{ messages[0] }}</div>{% endif %}
+    {% endwith %}
+
+    {% if room_attention %}
+        <section class="room-workspace-alert" aria-labelledby="room-attention-title">
+            <div>
+                <p class="eyebrow">Follow-up needed</p>
+                <h2 id="room-attention-title">{{ room_attention|length }} {{ 'item' if room_attention|length == 1 else 'items' }} need attention</h2>
+            </div>
+            <ul>{% for item in room_attention %}<li>{{ item }}</li>{% endfor %}</ul>
+        </section>
+    {% endif %}
+
+    <section class="room-workspace-overview" aria-label="Room summary">
+        <article class="room-workspace-card tenant-summary">
+            <p class="eyebrow">Current tenant</p>
+            {% if room.tenant %}
+                <h2>{{ room.tenant.name or room.tenant.email }}</h2>
+                <p>{{ room.tenant.email }}</p>
+                <p>{{ room.tenant.contact_number or 'No phone number on file' }}</p>
+                <p>Assigned {{ room.assigned_date.strftime('%d %b %Y') if room.assigned_date else 'Date not recorded' }}</p>
+                <form method="POST" action="{{ url_for('vacate_room', room_id=room.id) }}" onsubmit="return confirm('Vacate Room {{ room.room_number }} and remove its tenant assignment?');">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <button class="btn btn-danger" type="submit">Vacate room</button>
+                </form>
+            {% else %}
+                <h2>Ready for a tenant</h2>
+                <p>No tenant is currently assigned.</p>
+                <a class="btn primary-action" href="{{ url_for('assign_tenant', room_id=room.id) }}">Assign tenant</a>
+            {% endif %}
+        </article>
+        <article class="room-workspace-card billing-summary">
+            <p class="eyebrow">Current billing period</p>
+            {% if current_period and summary %}
+                <h2>{{ current_period.label }}</h2>
+                <div class="room-workspace-metrics">
+                    <div><span>Total charges</span><strong>Ksh {{ '%.2f'|format(summary.total_amount) }}</strong></div>
+                    <div><span>Received</span><strong>Ksh {{ '%.2f'|format(summary.total_paid) }}</strong></div>
+                    <div><span>Balance</span><strong class="{{ 'is-due' if summary.balance > 0 else 'is-paid' }}">Ksh {{ '%.2f'|format(summary.balance) }}</strong></div>
+                </div>
+                {% if room.tenant %}
+                    <div class="room-workspace-actions">
+                        <a class="btn secondary-action" href="{{ url_for('update_assignment_date', room_id=room.id) }}">Update billing start date</a>
+                        <a class="btn secondary-action" href="{{ url_for('water_bill', room_id=room.id) }}">{{ 'Edit water bill' if summary.water_bill else 'Add water bill' }}</a>
+                        <a class="btn secondary-action" href="{{ url_for('pending_bill', room_id=room.id) }}">Manage other bills</a>
+                        {% if summary.balance > 0 %}
+                            <form method="POST" action="{{ url_for('mark_rent_paid', room_id=room.id) }}" onsubmit="return confirm('Record the remaining current-period balance as paid?');">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                                <button class="btn primary-action" type="submit">Record payment</button>
+                            </form>
+                        {% else %}
+                            <form method="POST" action="{{ url_for('mark_rent_unpaid', room_id=room.id) }}" onsubmit="return confirm('Remove current-period payment records?');">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                                <button class="btn secondary-action" type="submit">Mark unpaid</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            {% else %}
+                <h2>No active billing period</h2>
+                <p>{% if room.tenant %}Set an assignment date to start tracking billing.{% else %}Assign a tenant to start billing this room.{% endif %}</p>
+                {% if room.tenant %}<a class="btn secondary-action" href="{{ url_for('update_assignment_date', room_id=room.id) }}">Set assignment date</a>{% endif %}
+            {% endif %}
+        </article>
+    </section>
+
+    <section class="room-workspace-section" aria-labelledby="room-payment-history-title">
+        <div class="room-workspace-section-heading">
+            <div><p class="eyebrow">Ledger</p><h2 id="room-payment-history-title">Payment history</h2></div>
+            <span class="count-badge">Latest {{ payments|length }} records</span>
+        </div>
+        {% if payments %}
+            <div class="room-workspace-table-wrap">
+                <table class="room-workspace-table">
+                    <thead><tr><th>Date</th><th>Billing period</th><th>Tenant</th><th>Reference</th><th>Amount</th></tr></thead>
+                    <tbody>{% for payment in payments %}
+                        <tr>
+                            <td>{{ payment.date_paid.strftime('%d %b %Y, %H:%M') if payment.date_paid else '—' }}</td>
+                            <td>{{ payment.month }}</td>
+                            <td>{{ payment.tenant.name or payment.tenant.email }}</td>
+                            <td>{{ payment.mpesa_code or 'Manual payment' }}</td>
+                            <td>Ksh {{ '%.2f'|format(payment.amount) }}</td>
+                        </tr>
+                    {% endfor %}</tbody>
+                </table>
+            </div>
+        {% else %}<p class="empty-state">No payments have been recorded for this room yet.</p>{% endif %}
+    </section>
+
+    <section class="room-workspace-section" aria-labelledby="room-proofs-title">
+        <div class="room-workspace-section-heading"><div><p class="eyebrow">Tenant submissions</p><h2 id="room-proofs-title">Payment proofs</h2></div></div>
+        {% for proof in payment_proofs %}
+            <article class="room-workspace-row">
+                <div class="room-workspace-row-details">
+                    <strong>Ksh {{ '%.2f'|format(proof.amount) }} · {{ proof.month }}</strong>
+                    <span>{{ proof.tenant.name or proof.tenant.email }} · Submitted {{ proof.created_at.strftime('%d %b %Y, %H:%M') }}</span>
+                    <span>Status: {{ proof.status|title }}{% if proof.reference %} · Reference: {{ proof.reference }}{% endif %}</span>
+                    {% if proof.message %}<p>{{ proof.message }}</p>{% endif %}
+                    {% if proof.image_path %}<a href="{{ url_for('payment_proof_image', proof_id=proof.id) }}" target="_blank" rel="noopener">View attached proof</a>{% endif %}
+                </div>
+                {% if proof.status == 'pending' %}
+                    <div class="room-workspace-actions">
+                        <form method="POST" action="{{ url_for('approve_payment_proof', proof_id=proof.id) }}" onsubmit="return confirm('Approve this payment proof and record the payment?');">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><button class="btn primary-action" type="submit">Approve</button>
+                        </form>
+                        <form method="POST" action="{{ url_for('reject_payment_proof', proof_id=proof.id) }}" onsubmit="return confirm('Reject this payment proof?');">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><button class="btn btn-danger" type="submit">Reject</button>
+                        </form>
+                    </div>
+                {% endif %}
+            </article>
+        {% else %}<p class="empty-state">No payment proofs have been submitted for this room.</p>{% endfor %}
+    </section>
+
+    <section class="room-workspace-section" aria-labelledby="room-bills-title">
+        <div class="room-workspace-section-heading">
+            <div><p class="eyebrow">Additional charges</p><h2 id="room-bills-title">Water and other bills</h2></div>
+            {% if room.tenant %}<div class="room-workspace-actions"><a class="btn secondary-action" href="{{ url_for('water_bill', room_id=room.id) }}">Add water bill</a><a class="btn secondary-action" href="{{ url_for('pending_bill', room_id=room.id) }}">Manage bills</a></div>{% endif %}
+        </div>
+        {% for bill in water_bills %}
+            <article class="room-workspace-row"><div class="room-workspace-row-details"><strong>Water · {{ bill.month }} · Ksh {{ '%.2f'|format(bill.amount) }}</strong><span>{{ '%.3f'|format(bill.units_used) }} units at Ksh {{ '%.2f'|format(bill.rate_per_unit) }} per unit</span></div></article>
+        {% else %}<p class="empty-state">No water bills recorded.</p>{% endfor %}
+        {% for bill in pending_bills %}
+            <article class="room-workspace-row"><div class="room-workspace-row-details"><strong>{{ bill.title }} · {{ bill.month }} · Ksh {{ '%.2f'|format(bill.amount) }}</strong><span>{{ 'Paid' if bill.is_paid else 'Unpaid' }}{% if bill.note %} · {{ bill.note }}{% endif %}</span></div></article>
+        {% else %}<p class="empty-state">No other bills recorded.</p>{% endfor %}
+    </section>
+
+    <section class="room-workspace-section" aria-labelledby="room-maintenance-title">
+        <div class="room-workspace-section-heading"><div><p class="eyebrow">Property care</p><h2 id="room-maintenance-title">Maintenance</h2></div><a class="btn secondary-action" href="{{ url_for('maintenance_requests') }}">All maintenance</a></div>
+        {% for item in maintenance_requests %}
+            <article class="room-workspace-row">
+                <div class="room-workspace-row-details">
+                    <strong>{{ item.title }} <span class="maintenance-priority maintenance-priority-{{ item.priority }}">{{ item.priority|title }}</span></strong>
+                    <span>{{ item.status.replace('_', ' ')|title }} · Reported by {{ item.tenant.name or item.tenant.email }} · {{ item.created_at.strftime('%d %b %Y') }}</span>
+                    <p>{{ item.description }}</p>
+                    {% if item.photo_path %}<a href="{{ url_for('maintenance_photo', request_id=item.id) }}" target="_blank" rel="noopener">View attached photo</a>{% endif %}
+                </div>
+            </article>
+        {% else %}<p class="empty-state">No maintenance requests for this room.</p>{% endfor %}
+    </section>
+
+    <section class="room-workspace-section" aria-labelledby="room-reminders-title">
+        <div class="room-workspace-section-heading"><div><p class="eyebrow">Communication</p><h2 id="room-reminders-title">Payment reminders</h2></div></div>
+        {% for reminder in reminders %}
+            <article class="room-workspace-row"><div class="room-workspace-row-details"><strong>{{ reminder.month }} · Ksh {{ '%.2f'|format(reminder.amount) }}</strong><span>{{ reminder.channel|title }} reminder · {{ reminder.created_at.strftime('%d %b %Y, %H:%M') }}</span></div></article>
+        {% else %}<p class="empty-state">No reminders have been logged.</p>{% endfor %}
+    </section>
+
+    <section class="room-workspace-section" aria-labelledby="room-applications-title">
+        <div class="room-workspace-section-heading"><div><p class="eyebrow">Leasing</p><h2 id="room-applications-title">Room applications</h2></div></div>
+        {% for room_request in room_requests %}
+            <article class="room-workspace-row">
+                <div class="room-workspace-row-details"><strong>{{ room_request.tenant.name or room_request.tenant.email }} · {{ room_request.status|title }}</strong><span>{{ room_request.tenant.email }} · Requested {{ room_request.requested_at.strftime('%d %b %Y, %H:%M') }}</span></div>
+                {% if room_request.status == 'pending' %}
+                    <div class="room-workspace-actions">
+                        <form method="POST" action="{{ url_for('approve_room_request', request_id=room_request.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><button class="btn primary-action" type="submit">Approve</button></form>
+                        <form method="POST" action="{{ url_for('reject_room_request', request_id=room_request.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><button class="btn btn-danger" type="submit">Reject</button></form>
+                    </div>
+                {% endif %}
+            </article>
+        {% else %}<p class="empty-state">No applications for this room.</p>{% endfor %}
+    </section>
+</div>
+</body>
+</html>
