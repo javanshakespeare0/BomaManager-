@@ -23,20 +23,24 @@
                         <h3>{{ p.tenant.name or p.tenant.email }}</h3>
                         <p class="muted">Room {{ p.room.room_number }} · {{ p.room.property.name }} · {{ p.month }}</p>
                     </div>
-                    <span class="payment-method">{{ row.payment_method }}</span>
+                    <span class="payment-method">{{ 'Reversed' if row.reversal else row.payment_method }}</span>
                 </div>
                 <div class="payment-breakdown">
                     <span>Rent <b>Ksh {{ row.rent_amount }}</b></span>
                     <span>Water <b>Ksh {{ row.water_amount }}</b></span>
                     <span class="payment-total">Total paid <b>Ksh {{ row.total_amount }}</b></span>
                 </div>
-                <p class="muted">Paid on {{ p.date_paid.strftime('%d %b %Y') }}</p>
-                <form method="POST" action="{{ url_for('reverse_payment', payment_id=p.id) }}">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                    <label for="reverse-{{ p.id }}">Reason</label>
-                    <input id="reverse-{{ p.id }}" name="reason" required minlength="3" maxlength="255">
-                    <button type="submit" class="btn btn-danger">Reverse payment</button>
-                </form>
+                <p class="muted">Recorded on {{ p.date_paid.strftime('%d %b %Y') }}</p>
+                {% if row.reversal %}
+                    <p class="muted">Reversed on {{ row.reversal.reversed_at.strftime('%d %b %Y') }} · {{ row.reversal.reason }}</p>
+                {% else %}
+                    <form method="POST" action="{{ url_for('reverse_payment', payment_id=p.id) }}">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                        <label for="reverse-{{ p.id }}">Reason</label>
+                        <input id="reverse-{{ p.id }}" name="reason" required minlength="3" maxlength="255">
+                        <button type="submit" class="btn btn-danger">Reverse payment</button>
+                    </form>
+                {% endif %}
             </div>
             {% endfor %}
         {% else %}
@@ -76,8 +80,10 @@
     {% elif payments %}
         {% for p in payments %}
         <div class="property-card">
+            <p class="payment-method">{{ 'Reversed' if p.reversal else 'Payment received' }}</p>
             <p><b>Ksh {{ p.amount }}</b> for Room {{ p.room.room_number }} at {{ p.room.property.name }}</p>
             <p>Month: {{ p.month }} | Paid on: {{ p.date_paid.strftime('%d %b %Y') }}</p>
+            {% if p.reversal %}<p class="muted">Reversed on {{ p.reversal.reversed_at.strftime('%d %b %Y') }} · {{ p.reversal.reason }}</p>{% endif %}
         </div>
         {% endfor %}
     {% else %}

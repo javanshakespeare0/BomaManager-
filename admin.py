@@ -102,13 +102,29 @@ def admin_dashboard():
     now = datetime.utcnow()
     for landlord in landlords:
         properties = Property.query.filter_by(landlord_id=landlord.id).all()
-        rooms = [room for property in properties for room in property.rooms]
+        active_properties = [
+            property
+            for property in properties
+            if landlord.archived_at is None and property.archived_at is None
+        ]
+        rooms = [
+            room
+            for property in active_properties
+            for room in property.rooms
+            if room.archived_at is None
+        ]
         landlord_rows.append({
             'user': landlord,
+            'archived': landlord.archived_at is not None,
             'subscription_status': effective_subscription_status(landlord, now),
-            'property_count': len(properties),
+            'property_count': len(active_properties),
             'room_count': len(rooms),
-            'occupied_count': sum(room.is_occupied for room in rooms),
+            'occupied_count': sum(
+                room.is_occupied
+                and room.archived_at is None
+                and room.property.archived_at is None
+                for room in rooms
+            ),
             'tenant_count': User.query.filter_by(landlord_id=landlord.id, role='tenant').count(),
         })
     if status in {'active', 'expired', 'trial'}:
@@ -308,37 +324,50 @@ def reject_bank_subscription(payment_id):
 def delete_landlord(user_id):
     from app import (
         AuditLog,
-        Payment,
-        PaymentProof,
-        PendingBill,
         Property,
         Room,
-        TenantNotification,
         User,
-        WaterBill,
         db,
+        utcnow,
     )
 
     landlord = User.query.filter_by(id=user_id, role='landlord').first_or_404()
-    properties = Property.query.filter_by(landlord_id=landlord.id).all()
-    room_ids = [room.id for property in properties for room in property.rooms]
-    tenant_ids = [tenant.id for tenant in User.query.filter_by(landlord_id=landlord.id).all()]
-
-    if room_ids:
-        Payment.query.filter(Payment.room_id.in_(room_ids)).delete(synchronize_session=False)
-        PaymentProof.query.filter(PaymentProof.room_id.in_(room_ids)).delete(synchronize_session=False)
-        WaterBill.query.filter(WaterBill.room_id.in_(room_ids)).delete(synchronize_session=False)
-        PendingBill.query.filter(PendingBill.room_id.in_(room_ids)).delete(synchronize_session=False)
-        Room.query.filter(Room.id.in_(room_ids)).delete(synchronize_session=False)
-    if tenant_ids:
-        TenantNotification.query.filter(
-            TenantNotification.tenant_id.in_(tenant_ids),
-        ).delete(synchronize_session=False)
-        User.query.filter(User.id.in_(tenant_ids)).delete(synchronize_session=False)
-    Property.query.filter_by(landlord_id=landlord.id).delete(synchronize_session=False)
-    record_admin_action(db, AuditLog, 'Removed landlord and related data', landlord.email)
-    db.session.delete(landlord)
+    if landlord.archived_at is not None:
+        flash(f'{landlord.email} is already archived.', 'warning')
+        return redirect(url_for('admin.admin_dashboard'))
+    occupied_rooms = Room.query.join(Property).filter(
+        Property.landlord_id == landlord.id,
+        Property.archived_at.is_(None),
+        Room.archived_at.is_(None),
+        or_(Room.tenant_id.is_not(None), Room.is_occupied.is_(True)),
+    ).count()
+    if occupied_rooms:
+        flash(
+            f'Vacate all {occupied_rooms} occupied room(s) before archiving this landlord.',
+            'warning',
+        )
+        return redirect(url_for('admin.admin_dashboard'))
+    archived_at = utcnow()
+    landlord.archived_at = archived_at
+    record_admin_action(db, AuditLog, 'Archived landlord account', landlord.email)
     db.session.commit()
 
-    flash(f'{landlord.email} and their landlord account data were removed.', 'success')
+    flash(f'{landlord.email} was archived. Property and payment history was retained.', 'success')
+    return redirect(url_for('admin.admin_dashboard'))
+
+
+@admin_bp.route('/admin/landlord/<int:user_id>/restore', methods=['POST'])
+@admin_required
+def restore_landlord(user_id):
+    from app import AuditLog, User, db
+
+    landlord = User.query.filter_by(id=user_id, role='landlord').first_or_404()
+    if landlord.archived_at is None:
+        flash(f'{landlord.email} is already active.', 'warning')
+        return redirect(url_for('admin.admin_dashboard'))
+    landlord.archived_at = None
+    record_admin_action(db, AuditLog, 'Restored landlord account', landlord.email)
+    db.session.commit()
+
+    flash(f'{landlord.email} was restored.', 'success')
     return redirect(url_for('admin.admin_dashboard'))

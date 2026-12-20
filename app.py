@@ -162,7 +162,8 @@ def mpesa_callback_source_allowed():
 
 @login_manager.user_loader
 def load_user(user_id):
-    return db.session.get(User, int(user_id))
+    user = db.session.get(User, int(user_id))
+    return user if user and user.is_active else None
 
 
 @app.context_processor
@@ -307,8 +308,15 @@ class User(UserMixin, db.Model):
     subscription_expiry = db.Column(db.DateTime, nullable=True)
     subscription_admin_updated_at = db.Column(db.DateTime, nullable=True)
     trial_ends_at = db.Column(db.DateTime, default=lambda: datetime.utcnow() + timedelta(days=14))
+    archived_at = db.Column(db.DateTime, nullable=True)
+
+    @property
+    def is_active(self):
+        return self.archived_at is None
 
     def has_active_subscription(self):
+        if self.archived_at:
+            return False
         if self.role == 'admin':
             return True
         if not self.is_landlord:
@@ -320,7 +328,11 @@ class User(UserMixin, db.Model):
         return False
 
     def room_count(self):
-        return Room.query.join(Property).filter(Property.landlord_id == self.id).count()
+        return Room.query.join(Property).filter(
+            Property.landlord_id == self.id,
+            Property.archived_at.is_(None),
+            Room.archived_at.is_(None),
+        ).count()
 
     def can_add_more_rooms(self, additional_rooms=1):
         if not self.has_active_subscription():
@@ -361,6 +373,7 @@ class Property(db.Model):
     location = db.Column(db.String(200), nullable=False)
     property_type = db.Column(db.String(50), nullable=True)
     landlord_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    archived_at = db.Column(db.DateTime, nullable=True)
     landlord = db.relationship('User', backref='properties')
 
 class Room(db.Model):
@@ -372,6 +385,7 @@ class Room(db.Model):
     property_id = db.Column(db.Integer, db.ForeignKey('property.id'), nullable=False)
     tenant_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     assigned_date = db.Column(db.Date, nullable=True)
+    archived_at = db.Column(db.DateTime, nullable=True)
     property = db.relationship('Property', backref='rooms')
     tenant = db.relationship('User', backref='room', foreign_keys=[tenant_id])
 
@@ -435,6 +449,12 @@ class Payment(db.Model):
     tenant_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     room = db.relationship('Room', backref='payments')
     tenant = db.relationship('User', backref='payments', foreign_keys=[tenant_id])
+    reversal = db.relationship(
+        'PaymentReversal',
+        back_populates='payment',
+        uselist=False,
+        lazy='joined',
+    )
 
 
 class PaymentProof(db.Model):
@@ -548,11 +568,20 @@ class RegistrationPhoneChallenge(db.Model):
 
 class PaymentReversal(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    payment_id = db.Column(db.Integer, db.ForeignKey('payment.id'), nullable=False)
+    payment_id = db.Column(
+        db.Integer,
+        db.ForeignKey('payment.id'),
+        nullable=False,
+    )
     reversed_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     reason = db.Column(db.String(255), nullable=False)
     reversed_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    payment = db.relationship('Payment')
+
+    __table_args__ = (
+        db.UniqueConstraint('payment_id', name='uq_payment_reversal_payment_id'),
+    )
+
+    payment = db.relationship('Payment', back_populates='reversal')
     reversed_by = db.relationship('User')
 
 
@@ -697,6 +726,8 @@ def inject_pending_payment_proof_count():
     if current_user.is_authenticated and current_user.role == 'landlord':
         pending_count = PaymentProof.query.join(Room).join(Property).filter(
             Property.landlord_id == current_user.id,
+            Property.archived_at.is_(None),
+            Room.archived_at.is_(None),
             PaymentProof.status == 'pending',
         ).count()
     elif current_user.is_authenticated and current_user.role == 'tenant':
@@ -821,10 +852,13 @@ def get_payment_summary(room, period_key):
     pending_total = sum((decimal_money(b.amount) for b in pending_bills), Decimal('0'))
     total_amount = decimal_money(room.rent_amount) + water_amount + pending_total
     total_paid = decimal_money(
-        db.session.query(db.func.coalesce(db.func.sum(Payment.amount), 0)).filter_by(
-            room_id=room.id,
-            month=period_key,
-        ).scalar()
+        db.session.query(db.func.coalesce(db.func.sum(Payment.amount), 0))
+        .filter(
+            Payment.room_id == room.id,
+            Payment.month == period_key,
+            ~Payment.reversal.has(),
+        )
+        .scalar()
     )
     return {
         'water_bill': water_bill,
@@ -834,6 +868,14 @@ def get_payment_summary(room, period_key):
         'total_paid': total_paid,
         'balance': max(0, total_amount - total_paid),
     }
+
+
+def get_active_room(room_id):
+    return Room.query.join(Property).filter(
+        Room.id == room_id,
+        Room.archived_at.is_(None),
+        Property.archived_at.is_(None),
+    ).first_or_404()
 
 
 def normalize_kenyan_phone(value):
@@ -918,7 +960,7 @@ def login():
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
-    landlords = User.query.filter_by(role='landlord').all()
+    landlords = User.query.filter_by(role='landlord', archived_at=None).all()
     google_registration = session.get('pending_google_registration')
     if request.method == 'POST':
         if google_registration:
@@ -975,7 +1017,11 @@ def register():
                 landlord_id = None
             if landlord_id is not None and not 1 <= landlord_id <= 2147483647:
                 landlord_id = None
-            landlord = User.query.filter_by(id=landlord_id, role='landlord').first() if landlord_id else None
+            landlord = User.query.filter_by(
+                id=landlord_id,
+                role='landlord',
+                archived_at=None,
+            ).first() if landlord_id else None
             if not landlord:
                 flash('Select a valid landlord.')
                 return render_template(
@@ -1182,11 +1228,18 @@ def set_role(role):
         return redirect(url_for('choose_role'))
     landlord = None
     if role == 'tenant':
-        landlords = User.query.filter_by(role='landlord').order_by(User.email).all()
+        landlords = User.query.filter_by(
+            role='landlord',
+            archived_at=None,
+        ).order_by(User.email).all()
         if request.method == 'GET':
             return render_template('choose_role.html', choosing_tenant=True, landlords=landlords)
         landlord_id = request.form.get('landlord_id')
-        landlord = User.query.filter_by(id=landlord_id, role='landlord').first() if landlord_id else None
+        landlord = User.query.filter_by(
+            id=landlord_id,
+            role='landlord',
+            archived_at=None,
+        ).first() if landlord_id else None
         if not landlord:
             flash('Select a valid landlord to continue.')
             return render_template('choose_role.html', choosing_tenant=True, landlords=landlords)
@@ -1205,14 +1258,31 @@ def dashboard():
     if current_user.role == 'pending':
         return redirect(url_for('choose_role'))
     if current_user.role == 'landlord':
-        properties = Property.query.filter_by(landlord_id=current_user.id).order_by(Property.name).all()
+        properties = Property.query.filter_by(
+            landlord_id=current_user.id,
+            archived_at=None,
+        ).order_by(Property.name).all()
         rooms_by_property = {
             prop.id: sorted(
-                prop.rooms,
+                (room for room in prop.rooms if room.archived_at is None),
                 key=lambda room: (not bool(room.tenant), (room.room_number or '').casefold()),
             )
             for prop in properties
         }
+        landlord_rooms = [
+            room
+            for prop in properties
+            for room in rooms_by_property[prop.id]
+        ]
+        archived_properties = Property.query.filter(
+            Property.landlord_id == current_user.id,
+            Property.archived_at.is_not(None),
+        ).order_by(Property.name).all()
+        archived_rooms = Room.query.join(Property).filter(
+            Property.landlord_id == current_user.id,
+            Property.archived_at.is_(None),
+            Room.archived_at.is_not(None),
+        ).order_by(Property.name, Room.room_number).all()
         room_counts_by_property = {
             prop.id: {
                 'occupied': sum(1 for room in rooms_by_property[prop.id] if room.tenant),
@@ -1223,22 +1293,32 @@ def dashboard():
         tenants = User.query.filter_by(role='tenant', landlord_id=current_user.id).all()
         pending_payment_proofs = PaymentProof.query.join(Room).join(Property).filter(
             Property.landlord_id == current_user.id,
+            Property.archived_at.is_(None),
+            Room.archived_at.is_(None),
             PaymentProof.status == 'pending',
         ).order_by(PaymentProof.created_at.asc()).all()
         room_requests = RoomRequest.query.join(Room).join(Property).filter(
             Property.landlord_id == current_user.id,
+            Property.archived_at.is_(None),
+            Room.archived_at.is_(None),
             RoomRequest.status == 'pending',
         ).order_by(RoomRequest.requested_at.asc()).all()
         maintenance_attention_count = MaintenanceRequest.query.join(Room).join(Property).filter(
             Property.landlord_id == current_user.id,
+            Property.archived_at.is_(None),
+            Room.archived_at.is_(None),
             MaintenanceRequest.status.in_(('open', 'in_progress')),
         ).count()
-        current_period_by_room = {room.id: get_billing_period(room) for prop in properties for room in prop.rooms}
+        current_period_by_room = {room.id: get_billing_period(room) for room in landlord_rooms}
         period_keys = [period['key'] for period in current_period_by_room.values() if period]
         water_bills = {bill.room_id: bill for bill in WaterBill.query.filter(WaterBill.month.in_(period_keys)).all()} if period_keys else {}
         pending_bills_by_room = {bill.room_id: bill for bill in PendingBill.query.filter(PendingBill.month.in_(period_keys)).all()} if period_keys else {}
-        payments_by_room = {room_id: get_payment_summary(room, current_period_by_room[room_id]['key']) for room_id, room in [(room.id, room) for prop in properties for room in prop.rooms] if current_period_by_room[room_id]}
-        room_ids = [room.id for prop in properties for room in prop.rooms]
+        payments_by_room = {
+            room.id: get_payment_summary(room, current_period_by_room[room.id]['key'])
+            for room in landlord_rooms
+            if current_period_by_room[room.id]
+        }
+        room_ids = [room.id for room in landlord_rooms]
         recent_reminders = PaymentReminder.query.filter(
             PaymentReminder.room_id.in_(room_ids),
         ).order_by(PaymentReminder.created_at.desc()).limit(500).all() if room_ids else []
@@ -1250,12 +1330,12 @@ def dashboard():
         next_month = datetime(now.year + (now.month == 12), now.month % 12 + 1, 1)
         total_month_collection = db.session.query(db.func.sum(Payment.amount)).join(Room).join(Property).filter(
             Property.landlord_id == current_user.id,
+            ~Payment.reversal.has(),
             Payment.date_paid >= month_start,
             Payment.date_paid < next_month,
         ).scalar() or 0
-        total_rooms = sum(len(prop.rooms) for prop in properties)
-        occupied_rooms = sum(room.is_occupied for prop in properties for room in prop.rooms)
-        landlord_rooms = [room for prop in properties for room in prop.rooms]
+        total_rooms = len(landlord_rooms)
+        occupied_rooms = sum(room.is_occupied for room in landlord_rooms)
         vacant_rooms = sum(1 for room in landlord_rooms if not room.tenant)
         rent_due_rooms = sum(
             1
@@ -1287,6 +1367,8 @@ def dashboard():
         rent_followups.sort(key=lambda item: item['balance'], reverse=True)
         maintenance_followups = MaintenanceRequest.query.join(Room).join(Property).filter(
             Property.landlord_id == current_user.id,
+            Property.archived_at.is_(None),
+            Room.archived_at.is_(None),
             MaintenanceRequest.status.in_(('open', 'in_progress')),
         ).order_by(MaintenanceRequest.created_at.asc()).all()
         priority_order = {'urgent': 0, 'high': 1, 'normal': 2, 'low': 3}
@@ -1388,6 +1470,8 @@ def dashboard():
         return render_template(
             'dashboard.html',
             properties=properties,
+            archived_properties=archived_properties,
+            archived_rooms=archived_rooms,
             rooms_by_property=rooms_by_property,
             room_counts_by_property=room_counts_by_property,
             attention_by_room=attention_by_room,
@@ -1428,8 +1512,12 @@ def dashboard():
         current_period = None
         rent_due_countdown = None
         rent_due_target = None
-        if current_user.room: 
-            room = current_user.room[0]
+        room = Room.query.join(Property).filter(
+            Room.tenant_id == current_user.id,
+            Room.archived_at.is_(None),
+            Property.archived_at.is_(None),
+        ).first()
+        if room:
             current_period = get_billing_period(room)
             period_key = current_period['key'] if current_period else None
             summary = get_payment_summary(room, period_key) if period_key else {'water_bill': None, 'total_amount': 0, 'total_paid': 0, 'balance': 0}
@@ -1452,6 +1540,8 @@ def dashboard():
             read_at=None,
         ).order_by(TenantNotification.created_at.desc()).all()
     landlord = current_user.landlord if current_user.role == 'tenant' else None
+    if landlord and landlord.archived_at is not None:
+        landlord = None
     available_rooms = []
     room_request_by_room = {}
     room_request_counts = {}
@@ -1463,6 +1553,8 @@ def dashboard():
         if not room:
             available_rooms = Room.query.join(Property).filter(
                 Property.landlord_id == landlord.id,
+                Property.archived_at.is_(None),
+                Room.archived_at.is_(None),
                 Room.is_occupied.is_(False),
                 Room.tenant_id.is_(None),
             ).order_by(Property.name, Room.room_number).all()
@@ -1514,6 +1606,8 @@ def room_workspace(room_id):
     room = Room.query.join(Property).filter(
         Room.id == room_id,
         Property.landlord_id == current_user.id,
+        Property.archived_at.is_(None),
+        Room.archived_at.is_(None),
     ).first_or_404()
     current_period = get_billing_period(room)
     summary = get_payment_summary(room, current_period['key']) if current_period else None
@@ -1593,6 +1687,8 @@ def my_properties():
         })
         group['property_count'] += 1
         for room in prop.rooms:
+            if room.archived_at is not None:
+                continue
             period = get_billing_period(room) if room.tenant else None
             summary = get_payment_summary(room, period['key']) if period else None
             is_occupied = bool(room.tenant)
@@ -1784,6 +1880,8 @@ def log_payment_reminder(room_id):
     room = Room.query.join(Property).filter(
         Room.id == room_id,
         Property.landlord_id == current_user.id,
+        Property.archived_at.is_(None),
+        Room.archived_at.is_(None),
     ).first_or_404()
     period = get_billing_period(room)
     if not room.tenant or not period:
@@ -1821,8 +1919,16 @@ def log_payment_reminder(room_id):
 def landlord_reports():
     if current_user.role != 'landlord':
         return "Access Denied", 403
-    properties = Property.query.filter_by(landlord_id=current_user.id).all()
-    rooms = [room for prop in properties for room in prop.rooms]
+    properties = Property.query.filter_by(
+        landlord_id=current_user.id,
+        archived_at=None,
+    ).all()
+    rooms = [
+        room
+        for prop in properties
+        for room in prop.rooms
+        if room.archived_at is None
+    ]
     month_start = date.today().replace(day=1)
     first_month = add_months(month_start, -5)
     date_start = datetime.combine(first_month, datetime.min.time())
@@ -1837,8 +1943,9 @@ def landlord_reports():
         month_date = add_months(first_month, offset)
         monthly_totals[month_date.strftime('%Y-%m')] = Decimal('0')
     for payment in payments:
-        key = payment.date_paid.strftime('%Y-%m')
-        monthly_totals[key] = monthly_totals.get(key, Decimal('0')) + decimal_money(payment.amount)
+        if not payment.reversal:
+            key = payment.date_paid.strftime('%Y-%m')
+            monthly_totals[key] = monthly_totals.get(key, Decimal('0')) + decimal_money(payment.amount)
 
     outstanding_rows = []
     outstanding_total = Decimal('0')
@@ -1902,7 +2009,7 @@ def landlord_reports():
         last_payment = Payment.query.filter_by(
             room_id=room.id,
             month=period['key'],
-        ).order_by(Payment.date_paid.desc()).first()
+        ).filter(~Payment.reversal.has()).order_by(Payment.date_paid.desc()).first()
         tenant_ledger_rows.append({
             'room': room,
             'period': period,
@@ -2085,6 +2192,7 @@ def landlord_reports():
         payment_headers = [
             'Date paid', 'Property', 'Room number', 'Tenant', 'Phone',
             'Billing month', 'Amount paid (Ksh)', 'Payment method', 'Receipt / reference',
+            'Status', 'Reversal reason',
         ]
         add_title(
             payments_sheet,
@@ -2104,6 +2212,8 @@ def landlord_reports():
                 payment.amount,
                 'Cash' if payment.mpesa_code == 'CASH' else 'M-Pesa',
                 payment.mpesa_code or '',
+                'Reversed' if payment.reversal else 'Posted',
+                payment.reversal.reason if payment.reversal else '',
             ])
             payments_sheet.cell(row_number, 1).number_format = 'dd mmm yyyy hh:mm'
             payments_sheet.cell(row_number, 7).number_format = money_format
@@ -2112,7 +2222,7 @@ def landlord_reports():
         add_table(payments_sheet, 'RecentPaymentTransactions', 4, 4 + len(payments), len(payment_headers))
         payments_sheet.freeze_panes = 'A5'
         payments_sheet.sheet_properties.tabColor = '72A99A'
-        payment_widths = [22, 24, 15, 26, 18, 18, 22, 18, 24]
+        payment_widths = [22, 24, 15, 26, 18, 18, 22, 18, 24, 14, 32]
         for column, width in enumerate(payment_widths, 1):
             payments_sheet.column_dimensions[get_column_letter(column)].width = width
 
@@ -2220,6 +2330,8 @@ def request_room(room_id):
     room = Room.query.join(Property).filter(
         Room.id == room_id,
         Property.landlord_id == current_user.landlord_id,
+        Property.archived_at.is_(None),
+        Room.archived_at.is_(None),
         Room.is_occupied.is_(False),
         Room.tenant_id.is_(None),
     ).first()
@@ -2258,6 +2370,8 @@ def approve_room_request(request_id):
     room_request = RoomRequest.query.join(Room).join(Property).filter(
         RoomRequest.id == request_id,
         Property.landlord_id == current_user.id,
+        Property.archived_at.is_(None),
+        Room.archived_at.is_(None),
     ).first_or_404()
     if room_request.status != 'pending':
         flash('This room request has already been handled.')
@@ -2387,7 +2501,7 @@ def redirect_after_property_payment(room):
 def mark_rent_paid(room_id):
     if current_user.role != 'landlord':
         return "Access Denied"
-    room = Room.query.get_or_404(room_id)
+    room = get_active_room(room_id)
     if room.property.landlord_id != current_user.id:
         return "Access Denied"
     if not room.tenant_id:
@@ -2425,28 +2539,33 @@ def reverse_payment(payment_id):
         Payment.id == payment_id,
         Property.landlord_id == current_user.id,
     ).first_or_404()
-    if PaymentReversal.query.filter_by(payment_id=payment.id).first():
+    if payment.reversal:
         flash('This payment has already been reversed.', 'warning')
         return redirect(url_for('payment_history'))
     reason = request.form.get('reason', '').strip()
     if len(reason) < 3:
         flash('Enter a reason for reversing this payment.', 'warning')
         return redirect(url_for('payment_history'))
-    db.session.add(PaymentReversal(
+    reversal = PaymentReversal(
         payment_id=payment.id,
         reversed_by_id=current_user.id,
         reason=reason,
-    ))
-    db.session.delete(payment)
-    db.session.commit()
+    )
+    db.session.add(reversal)
     create_tenant_notification(
         tenant_id=payment.tenant_id,
         category='payment_reversed',
         title='Payment reversed',
         message=f'A payment of Ksh {payment.amount:.2f} for {payment.month} was reversed.',
     )
-    db.session.commit()
-    flash('Payment reversed and recorded in the audit log.', 'success')
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        app.logger.exception('Could not reverse payment %s.', payment.id)
+        flash('The payment could not be reversed. No ledger changes were saved.', 'error')
+        return redirect(url_for('payment_history'))
+    flash('Payment reversed. The original transaction remains in payment history.', 'success')
     return redirect(url_for('payment_history'))
 
 
@@ -2456,7 +2575,7 @@ def reverse_payment(payment_id):
 def mark_rent_unpaid(room_id):
     if current_user.role != 'landlord':
         return "Access Denied"
-    room = Room.query.get_or_404(room_id)
+    room = get_active_room(room_id)
     if room.property.landlord_id != current_user.id:
         return "Access Denied"
     current_period = get_billing_period(room)
@@ -2470,10 +2589,54 @@ def mark_rent_unpaid(room_id):
         cancelled=False,
     ).update({'cancelled': True}, synchronize_session=False)
     for payment in payments:
-        db.session.delete(payment)
-    db.session.commit()
+        if not payment.reversal:
+            db.session.add(PaymentReversal(
+                payment_id=payment.id,
+                reversed_by_id=current_user.id,
+                reason='Marked unpaid by landlord',
+            ))
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        app.logger.exception('Could not mark rent unpaid for room %s.', room.id)
+        flash('Rent could not be marked unpaid. No ledger changes were saved.', 'error')
+        return redirect_after_property_payment(room)
     flash(f'Room {room.room_number} marked as not yet paid for {current_period["label"]}.')
     return redirect_after_property_payment(room)
+
+
+@app.route('/properties/<int:prop_id>/restore', methods=['POST'])
+@login_required
+def restore_property(prop_id):
+    if current_user.role != 'landlord':
+        return "Access Denied", 403
+    prop = Property.query.filter_by(
+        id=prop_id,
+        landlord_id=current_user.id,
+    ).filter(Property.archived_at.is_not(None)).first_or_404()
+    prop.archived_at = None
+    db.session.commit()
+    flash('Property restored to your active portfolio.', 'success')
+    return redirect(url_for('dashboard'))
+
+
+@app.route('/rooms/<int:room_id>/restore', methods=['POST'])
+@login_required
+def restore_room(room_id):
+    if current_user.role != 'landlord':
+        return "Access Denied", 403
+    room = Room.query.join(Property).filter(
+        Room.id == room_id,
+        Room.archived_at.is_not(None),
+        Property.landlord_id == current_user.id,
+        Property.archived_at.is_(None),
+    ).first_or_404()
+    room.archived_at = None
+    db.session.commit()
+    flash('Room restored to its property.', 'success')
+    return redirect(url_for('dashboard'))
+
 
 #... rest of your property / room / mpesa routes stay same...
 @app.route('/add_property', methods=['GET', 'POST'])
@@ -2559,7 +2722,11 @@ def add_property():
 def edit_property(prop_id):
     if current_user.role != 'landlord':
         return "Access Denied"
-    prop = Property.query.filter_by(id=prop_id, landlord_id=current_user.id).first_or_404()
+    prop = Property.query.filter_by(
+        id=prop_id,
+        landlord_id=current_user.id,
+        archived_at=None,
+    ).first_or_404()
     if request.method == 'POST':
         prop.name = request.form['name']
         db.session.commit()
@@ -2572,8 +2739,8 @@ def edit_property(prop_id):
 def edit_room(room_id):
     if current_user.role != 'landlord':
         return "Access Denied"
-    room = Room.query.get_or_404(room_id)
-    if room.property.landlord_id != current_user.id:
+    room = get_active_room(room_id)
+    if room.property.landlord_id != current_user.id or room.archived_at is not None or room.property.archived_at is not None:
         return "Access Denied"
     if request.method == 'POST':
         try:
@@ -2596,17 +2763,21 @@ def edit_room(room_id):
 def delete_property(prop_id):
     if current_user.role != 'landlord':
         return "Access Denied"
-    prop = Property.query.filter_by(id=prop_id, landlord_id=current_user.id).first_or_404()
-    for room in prop.rooms:
-        Payment.query.filter_by(room_id=room.id).delete()
-        PaymentProof.query.filter_by(room_id=room.id).delete()
-        WaterBill.query.filter_by(room_id=room.id).delete()
-        PendingBill.query.filter_by(room_id=room.id).delete()
-        RoomRequest.query.filter_by(room_id=room.id).delete()
-        db.session.delete(room)
-    db.session.delete(prop)
+    prop = Property.query.filter_by(
+        id=prop_id,
+        landlord_id=current_user.id,
+        archived_at=None,
+    ).first_or_404()
+    if any(
+        room.is_occupied or room.tenant_id is not None
+        for room in prop.rooms
+        if room.archived_at is None
+    ):
+        flash('Vacate all rooms before archiving this property.', 'warning')
+        return redirect(url_for('dashboard'))
+    prop.archived_at = utcnow()
     db.session.commit()
-    flash('Property deleted!')
+    flash('Property archived. Its payment and tenancy history has been retained.', 'success')
     return redirect(url_for('dashboard'))
 
 @app.route('/add_room/<int:prop_id>', methods=['GET', 'POST'])
@@ -2614,7 +2785,11 @@ def delete_property(prop_id):
 @subscription_required
 def add_room(prop_id):
     if current_user.role!= 'landlord': return "Access Denied"
-    prop = Property.query.filter_by(id=prop_id, landlord_id=current_user.id).first_or_404()
+    prop = Property.query.filter_by(
+        id=prop_id,
+        landlord_id=current_user.id,
+        archived_at=None,
+    ).first_or_404()
     if not current_user.can_add_more_rooms():
         flash('Basic allows up to 20 rooms. Choose Pro to add more rooms and properties.', 'warning')
         return redirect(url_for('subscription_page', upgrade='pro'))
@@ -2643,17 +2818,15 @@ def add_room(prop_id):
 def delete_room(room_id):
     if current_user.role != 'landlord':
         return "Access Denied"
-    room = Room.query.get_or_404(room_id)
-    if room.property.landlord_id != current_user.id:
+    room = get_active_room(room_id)
+    if room.property.landlord_id != current_user.id or room.archived_at is not None or room.property.archived_at is not None:
         return "Access Denied"
-    Payment.query.filter_by(room_id=room.id).delete()
-    PaymentProof.query.filter_by(room_id=room.id).delete()
-    WaterBill.query.filter_by(room_id=room.id).delete()
-    PendingBill.query.filter_by(room_id=room.id).delete()
-    RoomRequest.query.filter_by(room_id=room.id).delete()
-    db.session.delete(room)
+    if room.tenant_id is not None or room.is_occupied:
+        flash('Vacate this room before archiving it.', 'warning')
+        return redirect(url_for('dashboard'))
+    room.archived_at = utcnow()
     db.session.commit()
-    flash('Room deleted!')
+    flash('Room archived. Its payment and tenancy history has been retained.', 'success')
     return redirect(url_for('dashboard'))
 
 @app.route('/water_bill/<int:room_id>', methods=['GET', 'POST'])
@@ -2661,7 +2834,7 @@ def delete_room(room_id):
 def water_bill(room_id):
     if current_user.role != 'landlord':
         return "Access Denied"
-    room = Room.query.get_or_404(room_id)
+    room = get_active_room(room_id)
     if room.property.landlord_id != current_user.id:
         return "Access Denied"
     if not room.tenant:
@@ -2728,7 +2901,7 @@ def water_bill(room_id):
 def pending_bill(room_id):
     if current_user.role != 'landlord':
         return "Access Denied"
-    room = Room.query.get_or_404(room_id)
+    room = get_active_room(room_id)
     if room.property.landlord_id != current_user.id:
         return "Access Denied"
     if not room.tenant:
@@ -2800,7 +2973,7 @@ def pending_bill(room_id):
 @subscription_required
 def assign_tenant(room_id):
     if current_user.role!= 'landlord': return "Access Denied"
-    room = Room.query.get_or_404(room_id)
+    room = get_active_room(room_id)
     if room.property.landlord_id != current_user.id:
         return "Access Denied"
     if room.is_occupied or room.tenant_id is not None:
@@ -2840,7 +3013,7 @@ def assign_tenant(room_id):
 def update_assignment_date(room_id):
     if current_user.role != 'landlord':
         return "Access Denied"
-    room = Room.query.get_or_404(room_id)
+    room = get_active_room(room_id)
     if room.property.landlord_id != current_user.id:
         return "Access Denied"
     if not room.tenant_id:
@@ -2904,7 +3077,7 @@ def vacate_room(room_id):
 @app.route('/stk_push/<int:room_id>', methods=['POST'])
 @login_required
 def stk_push(room_id):
-    room = Room.query.get_or_404(room_id)
+    room = get_active_room(room_id)
     if room.tenant_id != current_user.id:
         return "Access Denied"
 
@@ -3106,9 +3279,11 @@ def mpesa_callback():
 def pay_rent(room_id):
     if current_user.role != 'tenant':
         return "Access Denied", 403
-    room = Room.query.filter_by(
-        id=room_id,
-        tenant_id=current_user.id,
+    room = Room.query.join(Property).filter(
+        Room.id == room_id,
+        Room.tenant_id == current_user.id,
+        Room.archived_at.is_(None),
+        Property.archived_at.is_(None),
     ).first_or_404()
     current_period = get_billing_period(room)
     if not current_period:
@@ -3141,9 +3316,11 @@ def pay_rent(room_id):
 def submit_payment_proof(room_id):
     if current_user.role != 'tenant':
         return "Access Denied", 403
-    room = Room.query.filter_by(
-        id=room_id,
-        tenant_id=current_user.id,
+    room = Room.query.join(Property).filter(
+        Room.id == room_id,
+        Room.tenant_id == current_user.id,
+        Room.archived_at.is_(None),
+        Property.archived_at.is_(None),
     ).first_or_404()
     current_period = get_billing_period(room)
     if not current_period:
@@ -3448,13 +3625,15 @@ def payment_history():
                 'rent_amount': rent_amount,
                 'water_amount': water_amount,
                 'total_amount': payment.amount,
-                'payment_method': 'Cash' if payment.mpesa_code == 'CASH' else 'M-Pesa'
+                'payment_method': 'Cash' if payment.mpesa_code == 'CASH' else 'M-Pesa',
+                'reversal': payment.reversal,
             }
             payment_rows.append(row)
-            monthly_collections[payment.month] = (
-                monthly_collections.get(payment.month, Decimal('0'))
-                + decimal_money(payment.amount)
-            )
+            if not payment.reversal:
+                monthly_collections[payment.month] = (
+                    monthly_collections.get(payment.month, Decimal('0'))
+                    + decimal_money(payment.amount)
+                )
         return render_template(
             'payment_history.html',
             payments=payments,

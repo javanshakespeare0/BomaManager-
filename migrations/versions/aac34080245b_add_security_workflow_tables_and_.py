@@ -48,12 +48,23 @@ def upgrade():
                type_=sa.Numeric(precision=12, scale=2),
                existing_nullable=False)
 
-    with op.batch_alter_table('registration_phone_challenge', schema=None) as batch_op:
-        batch_op.drop_index(batch_op.f('ix_registration_phone_challenge_challenge_id'))
-        batch_op.create_unique_constraint(
-            'uq_registration_phone_challenge_challenge_id',
-            ['challenge_id'],
-        )
+    inspector = sa.inspect(op.get_bind())
+    challenge_indexes = {
+        index['name']
+        for index in inspector.get_indexes('registration_phone_challenge')
+    }
+    challenge_is_unique = any(
+        constraint.get('column_names') == ['challenge_id']
+        for constraint in inspector.get_unique_constraints('registration_phone_challenge')
+    )
+    if not challenge_is_unique:
+        with op.batch_alter_table('registration_phone_challenge', schema=None) as batch_op:
+            if 'ix_registration_phone_challenge_challenge_id' in challenge_indexes:
+                batch_op.drop_index('ix_registration_phone_challenge_challenge_id')
+            batch_op.create_unique_constraint(
+                'uq_registration_phone_challenge_challenge_id',
+                ['challenge_id'],
+            )
 
     with op.batch_alter_table('room', schema=None) as batch_op:
         batch_op.alter_column('rent_amount',

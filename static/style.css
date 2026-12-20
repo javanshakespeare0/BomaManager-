@@ -4596,4 +4596,374 @@ html[data-theme="contrast"] .dashboard-page .landlord-dashboard .room-section-he
         grid-template-columns: 1fr;
     }
 }
+
+@media (max-width: 700px) {
+    body {
+        padding: 8px;
+    }
+
+    .container,
+    .dashboard-page .dashboard-shell,
+    .my-properties-page .my-properties-shell,
+    .maintenance-page .maintenance-requests-shell,
+    .reports-page .reports-shell,
+    .room-workspace-page .room-workspace-shell,
+    .settings-shell,
+    .subscription-shell,
+    .payment-history-shell {
+        width: 100%;
+        margin: 0 auto;
+        padding: 12px;
+        border-radius: 18px;
+    }
+
+    .app-navigation {
+        position: sticky;
+        top: 4px;
+        z-index: 30;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 14px;
+        padding: 8px;
+        border-radius: 14px;
+    }
+
+    .app-navigation-home {
+        flex: 0 0 auto;
+        justify-content: flex-start;
+        min-height: 40px;
+        padding-inline: 5px;
+        font-size: .88rem;
+    }
+
+    .app-navigation-home img {
+        width: 30px;
+        height: 30px;
+    }
+
+    .app-navigation-links {
+        flex: 1 1 auto;
+        width: auto;
+        min-width: 0;
+        gap: 4px;
+        padding: 0 0 2px;
+        scroll-snap-type: x proximity;
+        scrollbar-width: none;
+    }
+
+    .app-navigation-links::-webkit-scrollbar,
+    .landlord-workspace-tabs::-webkit-scrollbar {
+        display: none;
+    }
+
+    .app-navigation-links a {
+        min-height: 38px;
+        padding: 8px 10px;
+        border: 1px solid transparent;
+        border-radius: 10px;
+        font-size: .74rem;
+        scroll-snap-align: start;
+    }
+
+    .app-navigation-links a[aria-current="page"] {
+        border-color: var(--border);
+        background: var(--surface-raised);
+    }
+
+    .dashboard-header,
+    .my-properties-header,
+    .maintenance-page-header,
+    .reports-header,
+    .room-workspace-header,
+    .property-header,
+    .subscription-header {
+        gap: 14px;
+        padding: 18px;
+        border-radius: 15px;
+    }
+
+    .dashboard-header h1,
+    .reports-header h1,
+    .my-properties-header h1 {
+        font-size: clamp(1.55rem, 7vw, 2rem);
+        overflow-wrap: anywhere;
+    }
+
+    .landlord-workspace-tabs {
+        gap: 6px;
+        margin: 16px -2px;
+        padding: 4px 2px 8px;
+        border: 0;
+        scroll-snap-type: x proximity;
+        scrollbar-width: none;
+    }
+
+    .landlord-workspace-tabs [role="tab"] {
+        min-height: 42px;
+        padding: 9px 12px;
+        border-radius: 12px;
+        background: var(--surface);
+        color: var(--text-muted);
+        scroll-snap-align: start;
+    }
+
+    .landlord-workspace-tabs [role="tab"][aria-selected="true"] {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: #fff;
+    }
+
+    .landlord-dashboard .monthly-collection-bar {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 7px;
+        min-height: 0;
+        padding: 20px;
+        border-radius: 16px;
+    }
+
+    .landlord-dashboard .monthly-collection-bar strong {
+        max-width: 100%;
+        font-size: clamp(1.5rem, 8vw, 2rem);
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+
+    .landlord-dashboard .overview-grid,
+    .reports-page .report-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .landlord-dashboard .overview-card,
+    .reports-page .report-metric {
+        min-height: 96px;
+        padding: 14px;
+        border-radius: 14px;
+    }
+
+    .landlord-dashboard .overview-card span,
+    .reports-page .report-metric > span {
+        font-size: .72rem;
+        line-height: 1.35;
+    }
+
+    .landlord-dashboard .overview-card strong,
+    .reports-page .report-metric strong {
+        font-size: clamp(1.05rem, 5vw, 1.45rem);
+        overflow-wrap: anywhere;
+    }
+
+    .landlord-dashboard .portfolio-tools {
+        gap: 10px;
+        padding: 13px;
+        border-radius: 14px;
+    }
+
+    .landlord-dashboard .portfolio-search input {
+        min-height: 46px;
+    }
+
+    .landlord-dashboard .room-filters {
+        display: flex;
+        flex-wrap: nowrap;
+        margin: 0 -2px;
+        padding: 2px;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .landlord-dashboard .room-filter {
+        flex: 0 0 auto;
+        min-height: 40px;
+        padding-inline: 12px;
+    }
+
+    .dashboard-page .landlord-dashboard .property-card.landlord-property-card {
+        padding: 15px;
+        border-radius: 16px;
+    }
+
+    .dashboard-page .landlord-dashboard .property-header {
+        gap: 12px;
+        padding: 0 0 14px;
+        background: transparent;
+    }
+
+    .dashboard-page .landlord-dashboard .property-heading h3 {
+        font-size: 1.15rem;
+    }
+
+    .dashboard-page .landlord-dashboard .property-actions {
+        display: flex;
+        justify-content: flex-start;
+        gap: 7px;
+    }
+
+    .dashboard-page .landlord-dashboard .property-actions > a,
+    .dashboard-page .landlord-dashboard .property-actions > form {
+        flex: 1 1 calc(50% - 7px);
+    }
+
+    .dashboard-page .landlord-dashboard .property-actions .btn,
+    .dashboard-page .landlord-dashboard .property-toggle {
+        min-height: 42px;
+        padding: 8px;
+        font-size: .76rem;
+    }
+
+    .dashboard-page .landlord-dashboard .room-details {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px 10px;
+    }
+
+    .dashboard-page .landlord-dashboard .room-main {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        align-items: baseline;
+        justify-content: space-between;
+        padding-bottom: 9px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .dashboard-page .landlord-dashboard .room-status-block,
+    .dashboard-page .landlord-dashboard .room-billing-block,
+    .dashboard-page .landlord-dashboard .room-payment-block,
+    .dashboard-page .landlord-dashboard .room-tenant-block {
+        gap: 5px;
+        font-size: .83rem;
+        line-height: 1.4;
+    }
+
+    .dashboard-page .landlord-dashboard .room-tenant-block {
+        grid-column: 1 / -1;
+        padding-top: 9px;
+        border-top: 1px solid var(--border);
+    }
+
+    .dashboard-page .landlord-dashboard .room-tenant-block span {
+        overflow-wrap: anywhere;
+    }
+
+    .dashboard-page .landlord-dashboard .room-actions {
+        gap: 8px;
+        margin-top: 12px;
+        padding-top: 12px;
+    }
+
+    .dashboard-page .landlord-dashboard .room-quick-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+    }
+
+    .dashboard-page .landlord-dashboard .room-quick-actions .btn {
+        min-height: 44px;
+        font-size: .76rem;
+    }
+
+    .dashboard-page .landlord-dashboard .room-attention-bar {
+        gap: 8px;
+        padding: 11px;
+        border-radius: 12px;
+        font-size: .78rem;
+    }
+
+    .reports-page .report-panel {
+        padding: 16px;
+        border-radius: 15px;
+    }
+
+    .reports-page .collection-report-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 7px 10px;
+        padding: 4px 0;
+        font-size: .8rem;
+    }
+
+    .reports-page .collection-report-row strong {
+        font-size: .78rem;
+    }
+
+    .reports-page .collection-report-track {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        height: 10px;
+    }
+
+    .reports-page .report-table td {
+        grid-template-columns: minmax(76px, .34fr) minmax(0, 1fr);
+        gap: 8px;
+        font-size: .84rem;
+        text-align: right;
+    }
+
+    .room-workspace-page .room-workspace-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .room-workspace-page .room-workspace-metrics > div {
+        min-width: 0;
+        padding: 11px;
+        overflow-wrap: anywhere;
+    }
+}
+
+@media (max-width: 420px) {
+    body {
+        padding: 5px;
+    }
+
+    .dashboard-page .dashboard-shell,
+    .my-properties-page .my-properties-shell,
+    .maintenance-page .maintenance-requests-shell,
+    .reports-page .reports-shell,
+    .room-workspace-page .room-workspace-shell,
+    .settings-shell,
+    .subscription-shell,
+    .payment-history-shell {
+        padding: 9px;
+        border-radius: 15px;
+    }
+
+    .app-navigation {
+        gap: 4px;
+        padding: 6px;
+    }
+
+    .app-navigation-home span {
+        display: none;
+    }
+
+    .app-navigation-home {
+        width: 36px;
+        justify-content: center;
+    }
+
+    .app-navigation-links a {
+        padding-inline: 9px;
+        font-size: .72rem;
+    }
+
+    .dashboard-page .landlord-dashboard .overview-card,
+    .reports-page .report-metric {
+        min-height: 88px;
+        padding: 11px;
+    }
+
+    .dashboard-page .landlord-dashboard .room-details {
+        gap: 10px 8px;
+    }
+
+    .dashboard-page .landlord-dashboard .room-quick-actions {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .dashboard-page .landlord-dashboard .property-actions > a,
+    .dashboard-page .landlord-dashboard .property-actions > form {
+        flex-basis: calc(50% - 7px);
+    }
+}
 @import url("./commercial.css");

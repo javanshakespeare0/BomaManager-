@@ -188,6 +188,11 @@
                 <summary aria-label="Actions for {{ row.user.name or row.user.email }}"><span aria-hidden="true">&#8942;</span></summary>
                 <div class="action-menu-items">
                   <a href="{{ url_for('admin.landlord_detail', user_id=row.user.id) }}">View details</a>
+                  {% if row.archived %}
+                  <form method="POST" action="{{ url_for('admin.restore_landlord', user_id=row.user.id) }}">
+                    <button type="submit">Restore landlord</button>
+                  </form>
+                  {% else %}
                   {% if row.subscription_status == 'active' %}
                   <form method="POST" action="{{ url_for('admin.deactivate_landlord', user_id=row.user.id) }}">
                     <input type="hidden" name="next" value="{{ url_for('admin.admin_dashboard') }}">
@@ -208,13 +213,14 @@
                   <form method="POST" action="{{ url_for('admin.reset_landlord_password', user_id=row.user.id) }}" onsubmit="return confirm('Generate a temporary password for this landlord? They will be required to create a new password after logging in.');">
                     <button type="submit">Reset password</button>
                   </form>
-                  <form method="POST" action="{{ url_for('admin.delete_landlord', user_id=row.user.id) }}" onsubmit="return confirm('Remove this landlord, their properties, rooms, tenants, bills, and payment records?');">
-                    <button type="submit" class="danger-action">Remove landlord</button>
+                  <form method="POST" action="{{ url_for('admin.delete_landlord', user_id=row.user.id) }}" onsubmit="return confirm('Archive this landlord? All financial and tenancy history will be retained.');">
+                    <button type="submit" class="danger-action">Archive landlord</button>
                   </form>
+                  {% endif %}
                 </div>
               </details>
             </td>
-            <td data-label="Subscription"><span class="status {{ row.subscription_status }}">{{ row.subscription_status }}</span><br><span class="muted">{{ row.user.subscription_plan }}</span>{% if row.user.subscription_expiry %}<span class="expiry">Until {{ row.user.subscription_expiry.strftime('%d %b %Y') }}</span>{% endif %}</td>
+            <td data-label="Subscription"><span class="status {{ 'archived' if row.archived else row.subscription_status }}">{{ 'archived' if row.archived else row.subscription_status }}</span><br><span class="muted">{{ row.user.subscription_plan }}</span>{% if row.user.subscription_expiry %}<span class="expiry">Until {{ row.user.subscription_expiry.strftime('%d %b %Y') }}</span>{% endif %}</td>
             <td data-label="Properties">{{ row.property_count }}</td>
             <td data-label="Rooms">{{ row.room_count }}</td>
             <td data-label="Occupied">{{ row.occupied_count }}</td>

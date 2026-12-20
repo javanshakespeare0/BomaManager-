@@ -11,4 +11,4 @@ COPY . .
 
 RUN mkdir -p /app/instance
 EXPOSE 8000
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120", "app:app"]
+CMD ["sh", "-c", "flask --app app db upgrade && exec gunicorn --bind 0.0.0.0:8000 --workers 3 --timeout 120 app:app"]

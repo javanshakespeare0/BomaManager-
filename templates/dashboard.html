@@ -330,7 +330,8 @@
                         <a class="btn secondary-action" href="{{ url_for('edit_property', prop_id=p.id) }}">Edit name</a>
                         <a class="btn primary-action" href="{{ url_for('add_room', prop_id=p.id) }}">Add room</a>
                         <form method="POST" action="{{ url_for('delete_property', prop_id=p.id) }}">
-                            <button class="btn btn-danger" type="submit" onclick="return confirm('Delete this property and all its rooms?');">Delete</button>
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                            <button class="btn btn-danger" type="submit" onclick="return confirm('Archive this property? Vacate all rooms first.');">Archive</button>
                         </form>
                     </div>
                 </div>
@@ -419,7 +420,8 @@
                                 <a href="{{ url_for('pending_bill', room_id=r.id) }}">Add pending bill</a>
                             {% endif %}
                             <form method="POST" action="{{ url_for('delete_room', room_id=r.id) }}">
-                                <button type="submit" onclick="return confirm('Delete this room?');">Delete room</button>
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                                <button type="submit" onclick="return confirm('Archive this vacant room? Its history will be retained.');">Archive room</button>
                             </form>
                         </div>
                     </details>
@@ -447,13 +449,37 @@
                         </div>
                     </div>
                 {% endfor %}
-                {% if not p.rooms %}<p class="empty-state">No rooms added yet.</p>{% endif %}
+                {% if not property_rooms %}<p class="empty-state">No active rooms. Archived rooms remain available below.</p>{% endif %}
                 </div>
             </article>
             {% endfor %}
             <p class="portfolio-empty" data-portfolio-empty hidden>No rooms match your search. Try another name or filter.</p>
         {% else %}
             <div class="empty-state large-empty"><strong>No properties yet</strong><span>Add your first property to get started.</span></div>
+        {% endif %}
+        {% if archived_properties or archived_rooms %}
+            <section class="collection-summary" aria-labelledby="archived-items-title">
+                <p class="eyebrow">History retained</p>
+                <h2 id="archived-items-title">Archived properties and rooms</h2>
+                {% for archived_property in archived_properties %}
+                    <div class="collection-row">
+                        <span>{{ archived_property.name }} · {{ archived_property.location }}</span>
+                        <form method="POST" action="{{ url_for('restore_property', prop_id=archived_property.id) }}">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                            <button class="btn secondary-action" type="submit">Restore property</button>
+                        </form>
+                    </div>
+                {% endfor %}
+                {% for archived_room in archived_rooms %}
+                    <div class="collection-row">
+                        <span>{{ archived_room.property.name }} · Room {{ archived_room.room_number }}</span>
+                        <form method="POST" action="{{ url_for('restore_room', room_id=archived_room.id) }}">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                            <button class="btn secondary-action" type="submit">Restore room</button>
+                        </form>
+                    </div>
+                {% endfor %}
+            </section>
         {% endif %}
         </section>
     

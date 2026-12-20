@@ -14,6 +14,7 @@ from app import (
     Payment,
     PaymentReminder,
     PaymentProof,
+    PaymentReversal,
     TenantNotification,
     Property,
     PendingBill,
@@ -23,6 +24,7 @@ from app import (
     WaterBill,
     app,
     db,
+    get_payment_summary,
 )
 
 
@@ -202,6 +204,164 @@ class ProductivityFeatureTests(unittest.TestCase):
         response = self.client.get(f'/rooms/{self.room_id}/workspace')
 
         self.assertEqual(response.status_code, 404)
+
+    def test_reversing_payment_preserves_ledger_and_removes_it_from_balance(self):
+        period = date.today().replace(day=1).isoformat()
+        with app.app_context():
+            payment = Payment(
+                amount=2500,
+                month=period,
+                mpesa_code='REVERSAL-101',
+                room_id=self.room_id,
+                tenant_id=self.tenant_id,
+            )
+            db.session.add(payment)
+            db.session.commit()
+            payment_id = payment.id
+        self.login_as(self.landlord_id)
+
+        response = self.client.post(
+            f'/payments/{payment_id}/reverse',
+            data={'reason': 'Duplicate payment'},
+            follow_redirects=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'Duplicate payment', response.data)
+        with app.app_context():
+            self.assertEqual(Payment.query.filter_by(id=payment_id).count(), 1)
+            self.assertEqual(PaymentReversal.query.filter_by(payment_id=payment_id).count(), 1)
+            self.assertEqual(
+                get_payment_summary(db.session.get(Room, self.room_id), period)['total_paid'],
+                0,
+            )
+            self.assertEqual(
+                TenantNotification.query.filter_by(
+                    tenant_id=self.tenant_id,
+                    category='payment_reversed',
+                ).count(),
+                1,
+            )
+
+        duplicate_response = self.client.post(
+            f'/payments/{payment_id}/reverse',
+            data={'reason': 'Duplicate request'},
+            follow_redirects=True,
+        )
+        self.assertEqual(duplicate_response.status_code, 200)
+        with app.app_context():
+            self.assertEqual(PaymentReversal.query.filter_by(payment_id=payment_id).count(), 1)
+
+    def test_marking_rent_unpaid_records_reversal_without_deleting_payment(self):
+        period = date.today().replace(day=1).isoformat()
+        with app.app_context():
+            payment = Payment(
+                amount=10000,
+                month=period,
+                mpesa_code='CASH',
+                room_id=self.room_id,
+                tenant_id=self.tenant_id,
+            )
+            db.session.add(payment)
+            db.session.commit()
+            payment_id = payment.id
+        self.login_as(self.landlord_id)
+
+        response = self.client.post(f'/mark_rent_unpaid/{self.room_id}')
+
+        self.assertEqual(response.status_code, 302)
+        with app.app_context():
+            self.assertEqual(Payment.query.filter_by(id=payment_id).count(), 1)
+            reversal = PaymentReversal.query.filter_by(payment_id=payment_id).one()
+            self.assertEqual(reversal.reason, 'Marked unpaid by landlord')
+            self.assertEqual(
+                get_payment_summary(db.session.get(Room, self.room_id), period)['total_paid'],
+                0,
+            )
+
+    def test_archiving_property_retains_history_and_can_be_restored(self):
+        period = date.today().replace(day=1).isoformat()
+        with app.app_context():
+            room = db.session.get(Room, self.room_id)
+            room.tenant_id = None
+            room.is_occupied = False
+            payment = Payment(
+                amount=2500,
+                month=period,
+                mpesa_code='ARCHIVE-101',
+                room_id=self.room_id,
+                tenant_id=self.tenant_id,
+            )
+            db.session.add(payment)
+            db.session.commit()
+        self.login_as(self.landlord_id)
+
+        archive_response = self.client.post(f'/delete_property/{self.property_id}')
+
+        self.assertEqual(archive_response.status_code, 302)
+        with app.app_context():
+            self.assertIsNotNone(db.session.get(Property, self.property_id).archived_at)
+            self.assertEqual(Payment.query.filter_by(mpesa_code='ARCHIVE-101').count(), 1)
+        dashboard = self.client.get('/dashboard')
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertIn(b'Archived properties and rooms', dashboard.data)
+        self.assertIn(b'Test Property', dashboard.data)
+
+        restore_response = self.client.post(f'/properties/{self.property_id}/restore')
+
+        self.assertEqual(restore_response.status_code, 302)
+        with app.app_context():
+            self.assertIsNone(db.session.get(Property, self.property_id).archived_at)
+            self.assertEqual(Payment.query.filter_by(mpesa_code='ARCHIVE-101').count(), 1)
+
+    def test_archiving_property_requires_vacant_rooms(self):
+        self.login_as(self.landlord_id)
+
+        response = self.client.post(f'/delete_property/{self.property_id}')
+
+        self.assertEqual(response.status_code, 302)
+        with app.app_context():
+            self.assertIsNone(db.session.get(Property, self.property_id).archived_at)
+            self.assertEqual(db.session.get(Room, self.room_id).tenant_id, self.tenant_id)
+
+    def test_admin_archives_landlord_without_deleting_payment_history(self):
+        period = date.today().replace(day=1).isoformat()
+        with app.app_context():
+            room = db.session.get(Room, self.room_id)
+            room.tenant_id = None
+            room.is_occupied = False
+            db.session.add(Payment(
+                amount=2500,
+                month=period,
+                mpesa_code='ADMIN-ARCHIVE-101',
+                room_id=self.room_id,
+                tenant_id=self.tenant_id,
+            ))
+            db.session.commit()
+        with self.client.session_transaction() as session:
+            session['is_super_admin'] = True
+            session['admin_email'] = 'admin@example.test'
+
+        archive_response = self.client.post(
+            f'/admin/landlord/{self.landlord_id}/delete'
+        )
+
+        self.assertEqual(archive_response.status_code, 302)
+        with app.app_context():
+            self.assertIsNotNone(db.session.get(User, self.landlord_id).archived_at)
+            self.assertEqual(Payment.query.filter_by(mpesa_code='ADMIN-ARCHIVE-101').count(), 1)
+        admin_dashboard = self.client.get('/admin/dashboard')
+        self.assertEqual(admin_dashboard.status_code, 200)
+        self.assertIn(b'archived', admin_dashboard.data)
+
+        restore_response = self.client.post(
+            f'/admin/landlord/{self.landlord_id}/restore'
+        )
+
+        self.assertEqual(restore_response.status_code, 302)
+        with app.app_context():
+            self.assertIsNone(db.session.get(User, self.landlord_id).archived_at)
+            self.assertEqual(Payment.query.filter_by(mpesa_code='ADMIN-ARCHIVE-101').count(), 1)
 
     def test_my_properties_groups_locations_and_updates_room_payment_in_place(self):
         with app.app_context():
