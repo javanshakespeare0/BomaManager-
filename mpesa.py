@@ -7,7 +7,6 @@ from decimal import Decimal, InvalidOperation
 import requests
 from requests.auth import HTTPBasicAuth
 
-
 DARAJA_APP_ENV = (
     os.getenv('APP_ENV') or os.getenv('FLASK_ENV') or 'development'
 ).strip().lower()

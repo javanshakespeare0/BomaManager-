@@ -32,7 +32,7 @@ def record_admin_action(db, AuditLog, action, target_email):
     ))
 
 def effective_subscription_status(landlord, now=None):
-    now = now or datetime.utcnow()
+    now = now or datetime.now()
     if landlord.subscription_status == 'active':
         if not landlord.subscription_expiry or landlord.subscription_expiry <= now:
             return 'expired'

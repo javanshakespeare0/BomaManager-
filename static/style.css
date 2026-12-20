@@ -1,3 +1,5 @@
+@import url("./commercial.css");
+
 body {
     font-family: Georgia, 'Times New Roman', serif;
     background: radial-gradient(circle at top, #1b2c2b 0%, #111c1b 48%, #0d1414 100%);
@@ -4594,3 +4596,4 @@ html[data-theme="contrast"] .dashboard-page .landlord-dashboard .room-section-he
         grid-template-columns: 1fr;
     }
 }
+@import url("./commercial.css");

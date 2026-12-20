@@ -29,9 +29,7 @@
 <div class="container">
     {% with messages = get_flashed_messages() %}
         {% if messages %}<p role="alert">{{ messages[0] }}</p>{% endif %}
-    {% endwith %}
-    {% if choosing_tenant %}
-        <h1>Choose your landlord</h1>
+    {% endwith %} 
         <p>Select the landlord whose rooms you want to browse.</p>
         {% if landlords %}
             <form method="POST" action="{{ url_for('set_role', role='tenant') }}">

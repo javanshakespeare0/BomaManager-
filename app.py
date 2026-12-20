@@ -1428,7 +1428,7 @@ def dashboard():
         current_period = None
         rent_due_countdown = None
         rent_due_target = None
-        if current_user.room:
+        if current_user.room: 
             room = current_user.room[0]
             current_period = get_billing_period(room)
             period_key = current_period['key'] if current_period else None
@@ -3498,7 +3498,6 @@ def pay_subscription():
     if not phone:
         flash('Enter your phone number to pay for the subscription.', 'danger')
         return redirect(url_for('subscription_page'))
-
     if not re.fullmatch(r'254(?:7|1)\d{8}', phone):
         flash('Use a valid phone number in the format 07XXXXXXXX or 01XXXXXXXX.', 'danger')
         return redirect(url_for('subscription_page'))
@@ -3726,6 +3725,10 @@ def subscription_callback():
     except SQLAlchemyError:
         db.session.rollback()
         app.logger.exception('Database error processing subscription callback')
+        return jsonify({"ResultCode": 1, "ResultDesc": "Payment processing failed"}), 500
+    except Exception:
+        db.session.rollback()
+        app.logger.exception('Unexpected error processing subscription callback')
         return jsonify({"ResultCode": 1, "ResultDesc": "Payment processing failed"}), 500
     return jsonify({"ResultCode": 0, "ResultDesc": "Accepted"})
 @app.route('/logout', methods=['POST'])

@@ -1,0 +1,529 @@
+:root {
+    --commercial-bg: #f4f7f5;
+    --commercial-surface: #ffffff;
+    --commercial-surface-soft: #f8faf9;
+    --commercial-text: #17231f;
+    --commercial-muted: #66756f;
+    --commercial-border: #dde6e2;
+    --commercial-primary: #176b5b;
+    --commercial-primary-hover: #105648;
+    --commercial-accent: #d4a85c;
+    --commercial-danger: #b94a48;
+    --commercial-shadow: 0 14px 38px rgba(24, 48, 40, .08);
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    background:
+        radial-gradient(circle at 5% 0%, rgba(24, 107, 91, .08), transparent 24rem),
+        var(--commercial-bg);
+    color: var(--commercial-text);
+    font-family: "Segoe UI", Inter, Arial, sans-serif;
+}
+
+h1,
+h2,
+h3,
+h4 {
+    color: var(--commercial-text);
+    letter-spacing: -.025em;
+}
+
+h1 {
+    font-size: clamp(1.8rem, 3vw, 2.5rem);
+}
+
+.container {
+    border: 1px solid var(--commercial-border);
+    border-radius: 18px;
+    background: var(--commercial-surface);
+    box-shadow: var(--commercial-shadow);
+}
+
+.dashboard-page .dashboard-shell,
+.my-properties-page .my-properties-shell,
+.maintenance-page .maintenance-requests-shell,
+.reports-page .reports-shell,
+.room-workspace-page .room-workspace-shell,
+.settings-shell,
+.subscription-shell,
+.payment-history-shell {
+    max-width: 1240px;
+    width: min(calc(100% - 32px), 1240px);
+    margin: 16px auto;
+    padding: 22px;
+}
+
+.dashboard-header,
+.my-properties-header,
+.maintenance-page-header,
+.reports-header,
+.room-workspace-header,
+.property-header,
+.subscription-header {
+    padding: 22px;
+    border: 1px solid var(--commercial-border);
+    border-radius: 15px;
+    background:
+        linear-gradient(135deg, rgba(23, 107, 91, .055), rgba(212, 168, 92, .055)),
+        var(--commercial-surface);
+}
+
+.eyebrow,
+.dashboard-greeting,
+.tenant-quick-action-kicker {
+    color: var(--commercial-primary);
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-weight: 800;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+}
+
+.muted,
+.tenant-rent-progress small,
+.tenant-period,
+.tenant-notification span,
+.tenant-notification small {
+    color: var(--commercial-muted);
+}
+
+.app-navigation {
+    position: sticky;
+    top: 12px;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 18px;
+    padding: 9px 10px;
+    border: 1px solid var(--commercial-border);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .94);
+    box-shadow: 0 8px 24px rgba(24, 48, 40, .08);
+    backdrop-filter: blur(14px);
+}
+
+.app-navigation-home {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 42px;
+    padding: 5px 8px;
+    color: var(--commercial-text);
+    font-weight: 850;
+    letter-spacing: -.02em;
+}
+
+.app-navigation-home img {
+    width: 34px;
+    height: 34px;
+}
+
+.app-navigation-home:hover,
+.app-navigation-links a:hover,
+.app-navigation-links a[aria-current="page"] {
+    color: var(--commercial-primary);
+    text-decoration: none;
+}
+
+.app-navigation-links {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 3px;
+}
+
+.app-navigation-links a {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    color: #52635d;
+    font: 750 .78rem/1 "Segoe UI", Arial, sans-serif;
+    white-space: nowrap;
+}
+
+.app-navigation-links a:hover,
+.app-navigation-links a[aria-current="page"] {
+    background: #edf5f2;
+}
+
+.attention-badge {
+    display: inline-grid;
+    min-width: 21px;
+    height: 21px;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--commercial-danger);
+    color: #fff;
+    font-size: .68rem;
+}
+
+button,
+.btn {
+    min-height: 42px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: var(--commercial-primary);
+    box-shadow: 0 7px 16px rgba(23, 107, 91, .16);
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+
+button:hover,
+.btn:hover {
+    background: var(--commercial-primary-hover);
+    box-shadow: 0 9px 20px rgba(23, 107, 91, .2);
+    text-decoration: none;
+}
+
+.secondary-action,
+.logout-link,
+.destination-edit,
+.property-toggle,
+.room-filter,
+.portfolio-toggle-all,
+button.secondary-action {
+    border-color: var(--commercial-border);
+    background: var(--commercial-surface);
+    color: var(--commercial-primary);
+    box-shadow: none;
+}
+
+.secondary-action:hover,
+.logout-link:hover {
+    border-color: #b9cbc4;
+    background: #edf5f2;
+    color: var(--commercial-primary);
+}
+
+.btn-danger {
+    background: var(--commercial-danger);
+    box-shadow: 0 7px 16px rgba(185, 74, 72, .14);
+}
+
+.overview-grid,
+.location-summary-grid,
+.report-metrics,
+.attention-summary-grid {
+    gap: 12px;
+}
+
+.overview-card,
+.location-summary-grid article,
+.report-metric,
+.attention-summary-card,
+.property-card,
+.tenant-row,
+.room-row,
+.report-panel,
+.collection-summary,
+.payment-record,
+.maintenance-request-card,
+.maintenance-form-card,
+.plan-card {
+    border: 1px solid var(--commercial-border);
+    background: var(--commercial-surface);
+    box-shadow: none;
+}
+
+.overview-card,
+.location-summary-grid article,
+.report-metric,
+.attention-summary-card {
+    border-radius: 13px;
+}
+
+.overview-card strong,
+.location-summary-grid article strong,
+.report-metric strong,
+.attention-summary-card strong {
+    color: var(--commercial-text);
+}
+
+.overview-card span,
+.location-summary-grid article span,
+.report-metric span,
+.attention-summary-card span {
+    color: var(--commercial-muted);
+}
+
+.landlord-workspace-tabs,
+.room-filter-bar,
+.maintenance-filter-form {
+    border: 1px solid var(--commercial-border);
+    border-radius: 12px;
+    background: var(--commercial-surface-soft);
+}
+
+.landlord-workspace-tabs button,
+.room-filter {
+    border: 0;
+    background: transparent;
+    color: var(--commercial-muted);
+    box-shadow: none;
+}
+
+.landlord-workspace-tabs button[aria-selected="true"],
+.landlord-workspace-tabs button.is-active,
+.room-filter.is-active {
+    background: var(--commercial-primary);
+    color: #fff;
+}
+
+.monthly-collection-bar,
+.countdown-banner,
+.attention-center,
+.tenant-notifications,
+.tenant-contact-card,
+.tenant-room-card,
+.tenant-rooms-section,
+.payment-section,
+.settings-card,
+.auth-card {
+    border: 1px solid var(--commercial-border);
+    background: var(--commercial-surface);
+    box-shadow: none;
+}
+
+.countdown-banner {
+    border-radius: 15px;
+}
+
+.countdown-box,
+.attention-row,
+.reminder-history-row,
+.location-card,
+.location-property-card,
+.location-room-card {
+    border: 1px solid var(--commercial-border);
+    background: var(--commercial-surface);
+}
+
+.flash {
+    border: 1px solid #b9dac9;
+    border-radius: 9px;
+    background: #edf8f2;
+    color: #236b4d;
+}
+
+.auth-shell {
+    min-height: 100vh;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background:
+        linear-gradient(135deg, rgba(23, 107, 91, .12), transparent 55%),
+        linear-gradient(315deg, rgba(212, 168, 92, .12), transparent 45%),
+        var(--commercial-bg);
+    box-shadow: none;
+}
+
+.auth-card {
+    max-width: 470px;
+    border-radius: 18px;
+    box-shadow: 0 22px 60px rgba(24, 48, 40, .12);
+}
+
+.brand-lockup {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--commercial-text);
+    font: 850 1.08rem/1 "Segoe UI", Arial, sans-serif;
+}
+
+.brand-lockup img {
+    width: 38px;
+    height: 38px;
+}
+
+input,
+select,
+textarea {
+    border: 1px solid var(--commercial-border);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--commercial-text);
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    border-color: var(--commercial-primary);
+    outline: 3px solid rgba(23, 107, 91, .12);
+}
+
+html[data-theme="dark"] {
+    --commercial-bg: #111915;
+    --commercial-surface: #1b2823;
+    --commercial-surface-soft: #202e29;
+    --commercial-text: #edf4f1;
+    --commercial-muted: #aebcb7;
+    --commercial-border: #354740;
+    --commercial-primary: #64b9a7;
+    --commercial-primary-hover: #82cbbb;
+}
+
+html[data-theme="dark"] body,
+html[data-theme="dark"] .container,
+html[data-theme="dark"] .app-navigation,
+html[data-theme="dark"] .auth-card,
+html[data-theme="dark"] .dashboard-header,
+html[data-theme="dark"] .my-properties-header,
+html[data-theme="dark"] .maintenance-page-header,
+html[data-theme="dark"] .reports-header,
+html[data-theme="dark"] .room-workspace-header,
+html[data-theme="dark"] .property-header,
+html[data-theme="dark"] .subscription-header,
+html[data-theme="dark"] .monthly-collection-bar,
+html[data-theme="dark"] .countdown-banner,
+html[data-theme="dark"] .attention-center,
+html[data-theme="dark"] .tenant-notifications,
+html[data-theme="dark"] .tenant-contact-card,
+html[data-theme="dark"] .tenant-room-card,
+html[data-theme="dark"] .tenant-rooms-section,
+html[data-theme="dark"] .payment-section,
+html[data-theme="dark"] .settings-card,
+html[data-theme="dark"] .overview-card,
+html[data-theme="dark"] .location-summary-grid article,
+html[data-theme="dark"] .report-metric,
+html[data-theme="dark"] .attention-summary-card,
+html[data-theme="dark"] .property-card,
+html[data-theme="dark"] .tenant-row,
+html[data-theme="dark"] .room-row,
+html[data-theme="dark"] .report-panel,
+html[data-theme="dark"] .collection-summary,
+html[data-theme="dark"] .payment-record,
+html[data-theme="dark"] .maintenance-request-card,
+html[data-theme="dark"] .maintenance-form-card,
+html[data-theme="dark"] .plan-card,
+html[data-theme="dark"] .countdown-box,
+html[data-theme="dark"] .attention-row,
+html[data-theme="dark"] .reminder-history-row,
+html[data-theme="dark"] .location-card,
+html[data-theme="dark"] .location-property-card,
+html[data-theme="dark"] .location-room-card {
+    background: var(--commercial-surface);
+    color: var(--commercial-text);
+}
+
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+    border-color: var(--commercial-border);
+    background: #202e29;
+    color: var(--commercial-text);
+}
+
+html[data-theme="dark"] .app-navigation-links a:hover,
+html[data-theme="dark"] .app-navigation-links a[aria-current="page"],
+html[data-theme="dark"] .landlord-workspace-tabs,
+html[data-theme="dark"] .room-filter-bar,
+html[data-theme="dark"] .maintenance-filter-form {
+    background: var(--commercial-surface-soft);
+}
+
+@media (max-width: 900px) {
+    .dashboard-page .dashboard-shell,
+    .my-properties-page .my-properties-shell,
+    .maintenance-page .maintenance-requests-shell,
+    .reports-page .reports-shell,
+    .room-workspace-page .room-workspace-shell,
+    .settings-shell,
+    .subscription-shell,
+    .payment-history-shell {
+        width: min(calc(100% - 20px), 1240px);
+        padding: 14px;
+    }
+
+    .app-navigation {
+        grid-template-columns: 1fr;
+    }
+
+    .app-navigation-home {
+        justify-content: center;
+    }
+
+    .app-navigation-links {
+        justify-content: flex-start;
+        overflow-x: auto;
+        padding-bottom: 3px;
+        scrollbar-width: thin;
+    }
+
+    .dashboard-header,
+    .my-properties-header,
+    .maintenance-page-header,
+    .reports-header,
+    .room-workspace-header,
+    .property-header,
+    .subscription-header {
+        padding: 17px;
+    }
+}
+
+@media (max-width: 600px) {
+    .dashboard-page .dashboard-shell,
+    .my-properties-page .my-properties-shell,
+    .maintenance-page .maintenance-requests-shell,
+    .reports-page .reports-shell,
+    .room-workspace-page .room-workspace-shell,
+    .settings-shell,
+    .subscription-shell,
+    .payment-history-shell {
+        width: calc(100% - 12px);
+        margin: 6px auto;
+        padding: 8px;
+        border-radius: 13px;
+    }
+
+    .app-navigation {
+        top: 5px;
+        margin-bottom: 10px;
+        border-radius: 11px;
+    }
+
+    .app-navigation-home {
+        min-height: 36px;
+    }
+
+    .app-navigation-home img {
+        width: 28px;
+        height: 28px;
+    }
+
+    .dashboard-header,
+    .my-properties-header,
+    .maintenance-page-header,
+    .reports-header,
+    .room-workspace-header,
+    .property-header,
+    .subscription-header {
+        border-radius: 11px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+    }
+}
