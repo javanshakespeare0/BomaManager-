@@ -10,12 +10,13 @@
 </head>
 <body>
 <div class="container auth-shell">
-    <div class="auth-card">
+    <div class="auth-card register-card">
         <a class="brand-lockup" href="{{ url_for('login') }}" aria-label="BomaManager home">
             <img src="{{ url_for('static', filename='logo.svg') }}" alt="" aria-hidden="true">
             <span>BomaManager</span>
         </a>
-        <h1>Create account</h1>
+        <h1>Create your account</h1>
+        <p class="muted">Set up your details to get started with BomaManager.</p>
         {% with messages = get_flashed_messages() %}
           {% if messages %}
             <div class="flash">
@@ -52,12 +53,21 @@
                 <label for="confirm-password">Confirm password</label>
                 <input type="password" name="confirm_password" id="confirm-password" placeholder="Re-enter password" required autocomplete="new-password">
             {% endif %}
-            <label for="registration-role">Account type</label>
-            <select name="role" id="registration-role" required>
-                <option value="">-- Select Role --</option>
-                <option value="landlord"{% if form_values.get('role') == 'landlord' %} selected{% endif %}>Landlord</option>
-                <option value="tenant"{% if form_values.get('role') == 'tenant' %} selected{% endif %}>Tenant</option>
-            </select>
+            <fieldset class="role-selector">
+                <legend>Choose your account type</legend>
+                <div class="role-card-group">
+                    <label class="role-card" for="role-landlord">
+                        <input type="radio" name="role" id="role-landlord" value="landlord" {% if form_values.get('role') == 'landlord' %}checked{% endif %} required>
+                        <strong>I'm a landlord</strong>
+                        <small>Manage properties, tenants and rent</small>
+                    </label>
+                    <label class="role-card" for="role-tenant">
+                        <input type="radio" name="role" id="role-tenant" value="tenant" {% if form_values.get('role') == 'tenant' %}checked{% endif %} required>
+                        <strong>I'm a tenant</strong>
+                        <small>Pay rent and stay connected to home</small>
+                    </label>
+                </div>
+            </fieldset>
             <div id="landlord-field" {% if form_values.get('role') != 'tenant' %}hidden{% endif %}>
                 <label for="landlord_id">Choose your landlord</label>
                 <select name="landlord_id" id="landlord_id">
@@ -83,7 +93,7 @@
 </div>
 <script>
     const registrationForm = document.getElementById('registration-form');
-    const roleSelect = document.getElementById('registration-role');
+    const roleInputs = document.querySelectorAll('input[name="role"]');
     const landlordField = document.getElementById('landlord-field');
     const landlordSelect = document.getElementById('landlord_id');
     const passwordInput = document.getElementById('password');
@@ -92,8 +102,9 @@
     const strengthText = document.getElementById('password-strength-text');
 
     function updateLandlordField() {
-        if (!roleSelect || !landlordField || !landlordSelect) return;
-        const isTenant = roleSelect.value === 'tenant';
+        if (!roleInputs.length || !landlordField || !landlordSelect) return;
+        const selectedRole = Array.from(roleInputs).find(input => input.checked);
+        const isTenant = selectedRole && selectedRole.value === 'tenant';
         landlordField.hidden = !isTenant;
         landlordSelect.required = isTenant;
         if (!isTenant) landlordSelect.value = '';
@@ -130,7 +141,7 @@
         return !mismatch;
     }
 
-    if (roleSelect) roleSelect.addEventListener('change', updateLandlordField);
+    roleInputs.forEach(input => input.addEventListener('change', updateLandlordField));
     if (passwordInput) passwordInput.addEventListener('input', function () {
         updatePasswordMeter();
         validatePasswordConfirmation();

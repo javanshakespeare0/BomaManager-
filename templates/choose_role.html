@@ -1,68 +1,65 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     {% include '_favicon.html' %}
-    <title>Choose Your Role - BomaManager</title>
+    <title>Choose your role - BomaManager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script src="{{ url_for('static', filename='theme.js') }}"></script>
-    <style>
-        * { box-sizing: border-box; }
-        body { font-family: Arial, sans-serif; background: #f4f4f4; display: flex; justify-content: center; align-items: center; min-height: 100vh; min-height: 100svh; margin: 0; padding: 20px; }
-        .container { width: min(100%, 480px); background: white; padding: clamp(20px, 6vw, 40px); border-radius: 10px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
-        .role-btn {
-            display: block; width: 100%; padding: 20px; margin: 15px 0;
-            border: 2px solid #ddd; border-radius: 8px; text-decoration: none;
-            color: #333; font-size: 18px; font-weight: bold; transition: 0.2s;
-        }
-        .role-btn:hover { border-color: #007bff; background: #f0f8ff; }
-        .role-btn.landlord { border-color: #28a745; }
-        .role-btn.tenant { border-color: #007bff; }
-        .role-btn small { display: inline-block; margin-top: 6px; line-height: 1.4; }
-        @media (max-width: 380px) {
-            body { padding: 12px; }
-            .container { padding: 20px 16px; }
-            .role-btn { padding: 16px 12px; font-size: 16px; }
-        }
-    </style>
 </head>
-<body>
-<div class="container">
+<body class="role-setup-page">
+<main class="container role-setup-card">
+    <a class="brand-lockup" href="{{ url_for('login') }}" aria-label="BomaManager home">
+        <img src="{{ url_for('static', filename='logo.svg') }}" alt="" aria-hidden="true">
+        <span>BomaManager</span>
+    </a>
     {% with messages = get_flashed_messages() %}
-        {% if messages %}<p role="alert">{{ messages[0] }}</p>{% endif %}
-    {% endwith %} 
-        <p>Select the landlord whose rooms you want to browse.</p>
+        {% if messages %}<p class="flash" role="status">{{ messages[0] }}</p>{% endif %}
+    {% endwith %}
+
+    {% if choosing_tenant|default(false) %}
+        <p class="eyebrow">Tenant account</p>
+        <h1>Choose your landlord</h1>
+        <p class="muted">Select the landlord whose rooms you want to browse.</p>
         {% if landlords %}
             <form method="POST" action="{{ url_for('set_role', role='tenant') }}">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                <select name="landlord_id" required style="width: 100%; padding: 12px; margin: 15px 0;">
-                    <option value="">-- Select Your Landlord --</option>
+                <label for="landlord_id">Your landlord</label>
+                <select id="landlord_id" name="landlord_id" required>
+                    <option value="">Select a landlord</option>
                     {% for landlord in landlords %}
                         <option value="{{ landlord.id }}">{{ landlord.name or landlord.email }} · {{ landlord.contact_number or 'No phone number' }} · {{ landlord.email }}</option>
                     {% endfor %}
                 </select>
-                <button class="role-btn tenant" type="submit">Continue as tenant</button>
+                <button class="btn primary-action role-setup-submit" type="submit">Continue as tenant</button>
             </form>
         {% else %}
-            <p>No landlords have registered yet. Please try again later.</p>
+            <p class="empty-state">No landlords have registered yet. Please try again later.</p>
         {% endif %}
-        <a href="{{ url_for('choose_role') }}">Back</a>
+        <a class="role-back-link" href="{{ url_for('choose_role') }}">Back to account type</a>
     {% else %}
-        <h1>Welcome to BomaManager! 👋</h1>
-        <p>One last step: How will you use BomaManager?</p>
-
-        <form method="POST" action="{{ url_for('set_role', role='landlord') }}">
-            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-            <button type="submit" class="role-btn landlord">
-                🏠 I am a Landlord<br>
-                <small>Manage properties, tenants, and rent</small>
-            </button>
-        </form>
-
-        <a href="{{ url_for('set_role', role='tenant') }}" class="role-btn tenant">
-            🔑 I am a Tenant<br>
-            <small>Browse available rooms and request one</small>
-        </a>
+        <p class="eyebrow">Get started</p>
+        <h1>Welcome to BomaManager</h1>
+        <p class="muted">Choose how you’ll use your workspace.</p>
+        <div class="role-setup-options">
+            <form method="POST" action="{{ url_for('set_role', role='landlord') }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="role-setup-option">
+                    <span class="role-setup-icon" aria-hidden="true">⌂</span>
+                    <strong>I'm a landlord</strong>
+                    <small>Manage properties, tenants and rent</small>
+                    <span class="role-option-arrow" aria-hidden="true">→</span>
+                </button>
+            </form>
+            <a href="{{ url_for('set_role', role='tenant') }}" class="role-setup-option">
+                <span class="role-setup-icon" aria-hidden="true">⌑</span>
+                <strong>I'm a tenant</strong>
+                <small>Find a room and manage your rent</small>
+                <span class="role-option-arrow" aria-hidden="true">→</span>
+            </a>
+        </div>
     {% endif %}
-</div>
+</main>
 </body>
 </html>

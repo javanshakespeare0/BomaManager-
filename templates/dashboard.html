@@ -18,8 +18,8 @@
                 <span>BomaManager</span>
             </a>
             {% endif %}
-            <p class="eyebrow dashboard-greeting">Landlord workspace</p>
-            <h1>Welcome back, {{ current_user.name or current_user.email }}</h1>
+            <p class="eyebrow dashboard-greeting">{% if current_user.role == 'landlord' %}Landlord workspace{% else %}Your BomaManager workspace{% endif %}</p>
+            <h1>Karibu, {{ current_user.name or current_user.email }}</h1>
             <p class="muted">
                 {% if current_user.role == 'landlord' %}
                     Your portfolio, occupancy and rent activity — organized in one clear view.
@@ -69,24 +69,45 @@
             </div>
             <strong>Ksh {{ '%.2f'|format(total_month_collection) }}</strong>
         </section>
+        <nav class="dashboard-quick-actions" aria-label="Quick actions">
+            <a class="dashboard-quick-action dashboard-quick-action-primary" href="{{ url_for('add_property') }}"><span aria-hidden="true">＋</span>Add property</a>
+            <a class="dashboard-quick-action" href="{{ url_for('add_tenant') }}"><span aria-hidden="true">♙</span>Add tenant</a>
+            <a class="dashboard-quick-action" href="#attention-items"><span aria-hidden="true">↗</span>Send reminder</a>
+            <a class="dashboard-quick-action" href="{{ url_for('payment_history') }}"><span aria-hidden="true">KSh</span>Payments</a>
+        </nav>
 
         <section class="overview-grid" aria-label="Portfolio overview">
+            {% set portfolio_totals = namespace(expected=0, pending=0) %}
+            {% for property in properties %}
+                {% for portfolio_room in rooms_by_property[property.id] %}
+                    {% if portfolio_room.tenant %}
+                        {% set portfolio_totals.expected = portfolio_totals.expected + portfolio_room.rent_amount %}
+                        {% set portfolio_payment = payments_by_room.get(portfolio_room.id) %}
+                        {% if portfolio_payment %}
+                            {% set portfolio_totals.pending = portfolio_totals.pending + portfolio_payment.balance %}
+                        {% endif %}
+                    {% endif %}
+                {% endfor %}
+            {% endfor %}
             <div class="overview-card">
-                <span>Properties</span>
-                <strong>{{ properties|length }}</strong>
+                <span>Total rent expected</span>
+                <strong>Ksh {{ '%.2f'|format(portfolio_totals.expected) }}</strong>
+                <small>Across occupied rooms</small>
             </div>
             <div class="overview-card">
-                <span>Tenants</span>
-                <strong>{{ tenants|length }}</strong>
+                <span>Collected this month</span>
+                <strong>Ksh {{ '%.2f'|format(total_month_collection) }}</strong>
+                <small>{{ current_month_label }}</small>
             </div>
             <div class="overview-card">
-                <span>Rooms occupied</span>
-                <strong>{{ occupied_rooms }} / {{ total_rooms }}</strong>
-                <small>currently occupied</small>
+                <span>Pending balance</span>
+                <strong>Ksh {{ '%.2f'|format(portfolio_totals.pending) }}</strong>
+                <small>Current billing periods</small>
             </div>
             <div class="overview-card">
-                <span>Current plan</span>
-                <strong>{{ current_user.subscription_plan|upper if current_user.subscription_plan else 'TRIAL' }}</strong>
+                <span>Occupied rooms</span>
+                <strong>{{ occupied_rooms }} <small>of {{ total_rooms }}</small></strong>
+                <small>{{ properties|length }} properties · {{ tenants|length }} tenants</small>
             </div>
         </section>
 

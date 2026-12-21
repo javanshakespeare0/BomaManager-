@@ -97,7 +97,7 @@
                             {% endif %}
                             <span class="maintenance-priority maintenance-priority-{{ item.priority }}">{{ item.priority|title }} priority</span>
                         </div>
-                        <span class="maintenance-status-badge maintenance-status-{{ item.status }}">{{ item.status.replace('_', ' ')|title }}</span>
+                        <span class="maintenance-status-badge maintenance-status-{{ item.status }}">{{ 'Done' if item.status == 'resolved' else item.status.replace('_', ' ')|title }}</span>
                     </div>
                     <p class="maintenance-request-description">{{ item.description }}</p>
                     {% if item.photo_path %}

@@ -6,18 +6,15 @@
     <title>Add Property - BomaManager</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script src="{{ url_for('static', filename='theme.js') }}"></script>
-    <style>
-        .property-grid { display: grid; gap: 12px; }
-        .suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-        .suggestion-chip { background: #eef6ff; color: #1b5ea8; padding: 6px 10px; border-radius: 999px; font-size: 12px; cursor: pointer; border: 1px solid #cfe3ff; }
-        .suggestion-chip:hover { background: #ddeeff; }
-        .helper { color: #556; font-size: 12px; margin-top: -4px; }
-    </style>
 </head>
 <body>
 {% include '_app_navigation.html' %}
-<div class="container">
-    <h1>Add Property</h1>
+<main class="container property-form-shell">
+    <header class="form-page-header">
+        <p class="eyebrow">Portfolio setup</p>
+        <h1>Add a property</h1>
+        <p class="muted">Set up your building and create its rooms in one step.</p>
+    </header>
     {% with messages = get_flashed_messages() %}
       {% if messages %}<div class="flash">{{ messages[0] }}</div>{% endif %}
     {% endwith %}
@@ -101,8 +98,8 @@
         <button type="submit">Add Property and Rooms</button>
     </form>
 
-    <p><a href="{{ url_for('dashboard') }}">Back to dashboard</a></p>
-</div>
+    <a class="form-back-link" href="{{ url_for('dashboard') }}">Back to dashboard</a>
+</main>
 
 <script>
     const roomType = document.getElementById('room_type');

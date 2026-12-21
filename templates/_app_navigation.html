@@ -1,41 +1,65 @@
-{% if current_user.is_authenticated and current_user.role in ['landlord', 'tenant'] %}
-<nav class="app-navigation" aria-label="Main navigation">
-    <a class="app-navigation-home" href="{{ url_for('dashboard') }}">
+{% if current_user.is_authenticated and current_user.role in ['landlord', 'tenant', 'caretaker'] %}
+<header class="app-topbar">
+    <a class="app-navigation-home" href="{{ url_for('dashboard') }}" aria-label="BomaManager home">
         <img src="{{ url_for('static', filename='logo.svg') }}" alt="" aria-hidden="true">
         <span>BomaManager</span>
     </a>
+    <div class="app-topbar-actions">
+        <span class="app-user-greeting">{{ current_user.name or current_user.email }}</span>
+        <form method="POST" action="{{ url_for('logout') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="app-logout">Log out</button>
+        </form>
+    </div>
+</header>
+
+<nav class="app-navigation" aria-label="Main navigation">
+    <p class="app-navigation-label">Workspace</p>
     <div class="app-navigation-links">
         {% if current_user.role == 'landlord' %}
-            <a href="{{ url_for('dashboard') }}" {% if request.endpoint == 'dashboard' %}aria-current="page"{% endif %}>Overview</a>
-            <a href="{{ url_for('my_properties') }}" {% if request.endpoint == 'my_properties' %}aria-current="page"{% endif %}>My Properties</a>
-            <a href="{{ url_for('landlord_reports') }}" {% if request.endpoint == 'landlord_reports' %}aria-current="page"{% endif %}>Reports</a>
-            <a href="{{ url_for('payment_history') }}" {% if request.endpoint == 'payment_history' %}aria-current="page"{% endif %}>Payments</a>
+            <a href="{{ url_for('dashboard') }}" {% if request.endpoint == 'dashboard' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">⌂</span>Overview</a>
+            <a href="{{ url_for('my_properties') }}" {% if request.endpoint == 'my_properties' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">▦</span>Properties</a>
+            <a href="{{ url_for('landlord_reports') }}" {% if request.endpoint == 'landlord_reports' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">▥</span>Reports</a>
+            <a href="{{ url_for('payment_history') }}" {% if request.endpoint == 'payment_history' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">KSh</span>Payments</a>
             <a class="payment-proof-nav-link{% if pending_payment_proof_count %} has-pending-proofs{% endif %}" href="{{ url_for('dashboard', _anchor='attention-items') }}" aria-label="Payment proofs{% if pending_payment_proof_count %}, {{ pending_payment_proof_count }} pending{% endif %}">
-                <span>Payment proofs</span>
-                {% if pending_payment_proof_count %}
-                    <span class="attention-badge" aria-hidden="true">{{ pending_payment_proof_count }}</span>
-                {% endif %}
+                <span class="nav-icon" aria-hidden="true">✓</span><span>Payment proofs</span>
+                {% if pending_payment_proof_count %}<span class="attention-badge" aria-hidden="true">{{ pending_payment_proof_count }}</span>{% endif %}
             </a>
-            <a href="{{ url_for('maintenance_requests') }}" {% if request.endpoint == 'maintenance_requests' %}aria-current="page"{% endif %}>Maintenance</a>
-            <a href="{{ url_for('verify_phone') }}" {% if request.endpoint == 'verify_phone' %}aria-current="page"{% endif %}>Verify phone</a>
-            <a href="{{ url_for('subscription_page') }}" {% if request.endpoint == 'subscription_page' %}aria-current="page"{% endif %}>Subscription</a>
-            <a href="{{ url_for('add_property') }}" {% if request.endpoint in ['add_property', 'edit_property'] %}aria-current="page"{% endif %}>Add property</a>
-            <a href="{{ url_for('add_tenant') }}" {% if request.endpoint == 'add_tenant' %}aria-current="page"{% endif %}>Add tenant</a>
-            <a href="{{ url_for('settings') }}" {% if request.endpoint == 'settings' %}aria-current="page"{% endif %}>Settings</a>
+            <a href="{{ url_for('maintenance_requests') }}" {% if request.endpoint == 'maintenance_requests' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">⌁</span>Maintenance</a>
+            <a href="{{ url_for('verify_phone') }}" {% if request.endpoint == 'verify_phone' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">♧</span>Verify phone</a>
+            <a href="{{ url_for('subscription_page') }}" {% if request.endpoint == 'subscription_page' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">◆</span>Subscription</a>
+            <a href="{{ url_for('add_property') }}" {% if request.endpoint in ['add_property', 'edit_property'] %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">＋</span>Add property</a>
+            <a href="{{ url_for('add_tenant') }}" {% if request.endpoint == 'add_tenant' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">♙</span>Add tenant</a>
+            <a href="{{ url_for('settings') }}" {% if request.endpoint == 'settings' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">⚙</span>Settings</a>
         {% else %}
-            <a href="{{ url_for('dashboard') }}" {% if request.endpoint == 'dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
+            <a href="{{ url_for('dashboard') }}" {% if request.endpoint == 'dashboard' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">⌂</span>Home</a>
             <a class="payment-proof-nav-link{% if unread_notification_count %} has-pending-proofs{% endif %}" href="{{ url_for('dashboard', _anchor='notifications') }}" aria-label="Notifications{% if unread_notification_count %}, {{ unread_notification_count }} unread{% endif %}">
-                <span>Notifications</span>
-                {% if unread_notification_count %}
-                    <span class="attention-badge" aria-hidden="true">{{ unread_notification_count }}</span>
-                {% endif %}
+                <span class="nav-icon" aria-hidden="true">♧</span><span>Notifications</span>
+                {% if unread_notification_count %}<span class="attention-badge" aria-hidden="true">{{ unread_notification_count }}</span>{% endif %}
             </a>
             {% if current_user.room %}
-                <a href="{{ url_for('pay_rent', room_id=current_user.room[0].id) }}" {% if request.endpoint == 'pay_rent' %}aria-current="page"{% endif %}>Pay rent</a>
+                <a href="{{ url_for('pay_rent', room_id=current_user.room[0].id) }}" {% if request.endpoint == 'pay_rent' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">KSh</span>Pay rent</a>
             {% endif %}
-            <a href="{{ url_for('payment_history') }}" {% if request.endpoint == 'payment_history' %}aria-current="page"{% endif %}>Payments</a>
-            <a href="{{ url_for('maintenance_requests') }}" {% if request.endpoint == 'maintenance_requests' %}aria-current="page"{% endif %}>Maintenance</a>
+            <a href="{{ url_for('payment_history') }}" {% if request.endpoint == 'payment_history' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">↗</span>Payments</a>
+            <a href="{{ url_for('maintenance_requests') }}" {% if request.endpoint == 'maintenance_requests' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">⌁</span>Requests</a>
+            <a href="{{ url_for('update_contact') }}" {% if request.endpoint == 'update_contact' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">♙</span>Profile</a>
         {% endif %}
     </div>
+</nav>
+
+<nav class="mobile-bottom-nav" aria-label="Quick navigation">
+    <a href="{{ url_for('dashboard') }}" {% if request.endpoint == 'dashboard' %}aria-current="page"{% endif %}><span aria-hidden="true">⌂</span>Home</a>
+    {% if current_user.role == 'landlord' %}
+        <a href="{{ url_for('my_properties') }}" {% if request.endpoint == 'my_properties' %}aria-current="page"{% endif %}><span aria-hidden="true">▦</span>Properties</a>
+    {% else %}
+        <a href="{{ url_for('dashboard', _anchor='available-rooms') }}"><span aria-hidden="true">▦</span>Properties</a>
+    {% endif %}
+    <a href="{{ url_for('payment_history') }}" {% if request.endpoint == 'payment_history' %}aria-current="page"{% endif %}><span aria-hidden="true">↗</span>Payments</a>
+    <a href="{{ url_for('maintenance_requests') }}" {% if request.endpoint == 'maintenance_requests' %}aria-current="page"{% endif %}><span aria-hidden="true">⌁</span>Requests</a>
+    {% if current_user.role == 'landlord' %}
+        <a href="{{ url_for('settings') }}" {% if request.endpoint == 'settings' %}aria-current="page"{% endif %}><span aria-hidden="true">♙</span>Profile</a>
+    {% else %}
+        <a href="{{ url_for('update_contact') }}" {% if request.endpoint == 'update_contact' %}aria-current="page"{% endif %}><span aria-hidden="true">♙</span>Profile</a>
+    {% endif %}
 </nav>
 {% endif %}

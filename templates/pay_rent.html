@@ -9,98 +9,129 @@
 </head>
 <body>
 {% include '_app_navigation.html' %}
-<div class="container">
-    <h1>Pay Rent for Room {{ room.room_number }}</h1>
-    <p>Property: {{ room.property.name }}</p>
-    <p>Rent: <b>Ksh {{ room.rent_amount }}</b></p>
-    <p>Water: <b>Ksh {{ water_bill.amount if water_bill else 0 }}</b></p>
-    <p>Total: <b>Ksh {{ total_amount }}</b></p>
-    <p>Paid so far: <b>Ksh {{ total_paid }}</b></p>
-    <p>Current balance: <b>Ksh {{ balance }}</b></p>
-    <p>Billing period: <b>{{ current_period.label }}</b></p>
-
-    <div class="property-card">
-        <h3>Landlord payment destination</h3>
-        {% if landlord.mpesa_till %}
-            <p>M-Pesa {{ {'till': 'Till', 'paybill': 'PayBill', 'send_money': 'Send Money', 'pochi': 'Pochi la Biashara'}.get(landlord.mpesa_type, 'account') }}: <b>{{ landlord.mpesa_till }}</b></p>
-        {% endif %}
-        {% if landlord.bank_name and landlord.account_number %}
-            <p>Bank: <b>{{ landlord.bank_name }}</b> · Account: <b>{{ landlord.account_number }}</b></p>
-        {% endif %}
-        {% if not landlord.mpesa_till and not landlord.account_number %}
-            <p>Your landlord has not configured a payment destination yet.</p>
-        {% endif %}
-    </div>
+<main class="container payment-page-shell">
+    <header class="payment-page-header">
+        <div>
+            <p class="eyebrow">Secure rent payment</p>
+            <h1>Pay for Room {{ room.room_number }}</h1>
+            <p class="muted">{{ room.property.name }} · {{ current_period.label }}</p>
+        </div>
+        <span class="payment-status {{ 'status-paid' if paid else 'status-unpaid' }}">{{ 'Paid' if paid else 'Payment due' }}</span>
+    </header>
 
     {% with messages = get_flashed_messages() %}
-      {% if messages %} <div class="flash">{{ messages[0] }}</div> {% endif %}
+      {% if messages %}<div class="flash" role="status">{{ messages[0] }}</div>{% endif %}
     {% endwith %}
 
-    {% if paid %}
-        <div class="flash">This billing period is fully paid ✅</div>
-    {% else %}
-        <div class="property-card">
-            <h3>Pay with M-Pesa</h3>
-            <p>Enter your phone number to receive an STK Push from BomaManager's configured M-Pesa shortcode. The payment will be recorded for this billing period after M-Pesa confirms it.</p>
-            <form method="POST" action="{{ url_for('stk_push', room_id=room.id) }}">
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                <label for="amount">Amount to pay (Ksh)</label>
-                <input type="number" name="amount" id="amount" min="1" max="{{ balance }}" step="1" placeholder="Up to Ksh {{ balance }}" required>
-                <label for="phone">M-Pesa Phone Number</label>
-                <input type="text" name="phone" id="phone" placeholder="07XXXXXXXX or 01XXXXXXXX" required>
-                <small>Format: 07XXXXXXXX or 01XXXXXXXX. We will convert to 254...</small>
-                <button type="submit">Pay selected amount</button>
-            </form>
-        </div>
-        {% if landlord.bank_name and landlord.account_number %}
-            <div class="property-card">
-                <h3>Pay by bank transfer</h3>
-                <p>Send the rent to {{ landlord.bank_name }}, account {{ landlord.account_number }}, then keep your transfer confirmation.</p>
+    <div class="payment-page-grid">
+        <section class="payment-summary-card" aria-labelledby="payment-summary-title">
+            <p class="eyebrow">Current balance</p>
+            <h2 id="payment-summary-title">Ksh {{ '%.2f'|format(balance) }}</h2>
+            <p class="muted">Amount remaining for this billing period</p>
+            <div class="payment-due-meta">
+                <span>Home <strong>Room {{ room.room_number }}</strong></span>
+                <span>Due date <strong>{{ current_period.due_at.strftime('%d %b %Y') }}</strong></span>
             </div>
-        {% endif %}
-        <div class="property-card">
-            <h3>Already paid outside the app?</h3>
-            <p>Send the amount you paid and paste the payment message, enter its reference, or attach a screenshot. Your landlord must verify it before your balance is updated.</p>
-            {% if has_pending_payment_proof %}
-                <p class="flash">A payment proof for this billing period is waiting for your landlord to review.</p>
-            {% else %}
-                <form method="POST" action="{{ url_for('submit_payment_proof', room_id=room.id) }}" enctype="multipart/form-data">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                    <label for="proof-amount">Amount paid (Ksh)</label>
-                    <input type="number" id="proof-amount" name="amount" min="0.01" max="{{ balance }}" step="0.01" required>
-                    <label for="proof-reference">Transaction reference (optional)</label>
-                    <input type="text" id="proof-reference" name="reference" maxlength="100">
-                    <label for="proof-message">Payment message (optional)</label>
-                    <textarea id="proof-message" name="message" maxlength="2000" rows="4" placeholder="Paste the payment confirmation message"></textarea>
-                    <label for="proof-image">Screenshot (optional)</label>
-                    <input type="file" id="proof-image" name="proof_image" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
-                    <small>Provide a message, reference, or screenshot. Images must be PNG, JPEG, or WebP up to 5 MB.</small>
-                    <button type="submit">Send payment proof</button>
-                </form>
-            {% endif %}
-        </div>
-    {% endif %}
-
-    {% if payment_proofs %}
-        <section class="property-card" aria-labelledby="payment-proof-history-title">
-            <h2 id="payment-proof-history-title">Submitted payment proofs</h2>
-            {% for proof in payment_proofs %}
-                <div class="tenant-row">
-                    <div>
-                        <strong>Ksh {{ '%.2f'|format(proof.amount) }} · {{ proof.month }}</strong>
-                        <span>Submitted {{ proof.created_at.strftime('%d %b %Y at %H:%M') }}</span>
-                        {% if proof.reference %}<span>Reference: {{ proof.reference }}</span>{% endif %}
-                        {% if proof.image_path %}
-                            <a href="{{ url_for('payment_proof_image', proof_id=proof.id) }}" target="_blank" rel="noopener">View screenshot</a>
-                        {% endif %}
-                    </div>
-                    <span class="count-badge">{{ proof.status|title }}</span>
-                </div>
-            {% endfor %}
+            <div class="payment-breakdown payment-breakdown-detailed">
+                <span>Rent <b>Ksh {{ '%.2f'|format(room.rent_amount) }}</b></span>
+                <span>Water bill <b>Ksh {{ '%.2f'|format(water_bill.amount if water_bill else 0) }}</b></span>
+                <span>Other bills <b>Ksh {{ '%.2f'|format(total_amount - room.rent_amount - (water_bill.amount if water_bill else 0)) }}</b></span>
+                <span>Total due <b>Ksh {{ '%.2f'|format(total_amount) }}</b></span>
+                <span>Paid so far <b>Ksh {{ '%.2f'|format(total_paid) }}</b></span>
+            </div>
         </section>
-    {% endif %}
 
-    <a href="{{ url_for('dashboard') }}" class="btn">Back to Dashboard</a>
-</div>
+        {% if paid %}
+            <section class="payment-method-card payment-paid-card">
+                <span class="payment-method-icon" aria-hidden="true">✓</span>
+                <h2>You're all paid up</h2>
+                <p>This billing period is fully paid. Your payment history is available any time.</p>
+                <a class="btn secondary-action" href="{{ url_for('payment_history') }}">View payment history</a>
+            </section>
+        {% else %}
+            <section class="payment-method-card" aria-labelledby="payment-method-title">
+                <p class="eyebrow">Choose how to pay</p>
+                <h2 id="payment-method-title">Payment methods</h2>
+                <div class="payment-method-options">
+                    <article class="payment-option payment-option-featured">
+                        <span class="payment-method-icon" aria-hidden="true">M</span>
+                        <div><strong>M-Pesa STK Push</strong><small>Pay securely from your phone</small></div>
+                    </article>
+                    {% if landlord.mpesa_till and landlord.mpesa_type == 'till' %}
+                    <article class="payment-option">
+                        <span class="payment-method-icon" aria-hidden="true">KSh</span>
+                        <div><strong>M-Pesa Till</strong><small>{{ landlord.mpesa_till }} · Submit proof after paying</small></div>
+                    </article>
+                    {% elif landlord.mpesa_till and landlord.mpesa_type == 'paybill' %}
+                    <article class="payment-option">
+                        <span class="payment-method-icon" aria-hidden="true">KSh</span>
+                        <div><strong>M-Pesa PayBill</strong><small>{{ landlord.mpesa_till }} · Submit proof after paying</small></div>
+                    </article>
+                    {% endif %}
+                </div>
+                <p class="muted">Enter your Safaricom number to receive an STK Push. The payment is recorded after M-Pesa confirms it.</p>
+                <form method="POST" action="{{ url_for('stk_push', room_id=room.id) }}" class="stk-payment-form">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <label for="amount">Amount to pay (Ksh)</label>
+                    <input type="number" name="amount" id="amount" min="1" max="{{ balance }}" step="1" placeholder="Up to Ksh {{ balance }}" required>
+                    <label for="phone">M-Pesa phone number</label>
+                    <input type="tel" name="phone" id="phone" placeholder="07XXXXXXXX or 01XXXXXXXX" autocomplete="tel" required>
+                    <small>Use the phone number registered with M-Pesa.</small>
+                    <button type="submit" class="btn primary-action">Pay Ksh {{ '%.2f'|format(balance) }} with M-Pesa</button>
+                </form>
+            </section>
+
+            {% if landlord.account_number and landlord.bank_name %}
+                <section class="property-card payment-destination-card">
+                    <h2>Bank transfer</h2>
+                    <p>{{ landlord.bank_name }} · Account {{ landlord.account_number }}</p>
+                    <p class="muted">After paying, submit your transfer confirmation below for review.</p>
+                </section>
+            {% endif %}
+
+            <section class="property-card payment-proof-card">
+                <p class="eyebrow">Paid another way?</p>
+                <h2>Send payment proof</h2>
+                <p class="muted">Share your transaction reference or confirmation. Your landlord will verify it before your balance changes.</p>
+                {% if has_pending_payment_proof %}
+                    <p class="flash">A payment proof for this billing period is waiting for your landlord to review.</p>
+                {% else %}
+                    <form method="POST" action="{{ url_for('submit_payment_proof', room_id=room.id) }}" enctype="multipart/form-data">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                        <label for="proof-amount">Amount paid (Ksh)</label>
+                        <input type="number" id="proof-amount" name="amount" min="0.01" max="{{ balance }}" step="0.01" required>
+                        <label for="proof-reference">Transaction reference (optional)</label>
+                        <input type="text" id="proof-reference" name="reference" maxlength="100">
+                        <label for="proof-message">Payment message (optional)</label>
+                        <textarea id="proof-message" name="message" maxlength="2000" rows="4" placeholder="Paste the payment confirmation message"></textarea>
+                        <label for="proof-image">Screenshot (optional)</label>
+                        <input type="file" id="proof-image" name="proof_image" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
+                        <small>Provide a message, reference, or screenshot. PNG, JPEG or WebP up to 5 MB.</small>
+                        <button type="submit" class="btn secondary-action">Submit payment proof</button>
+                    </form>
+                {% endif %}
+            </section>
+        {% endif %}
+
+        {% if payment_proofs %}
+            <section class="property-card payment-proof-history" aria-labelledby="payment-proof-history-title">
+                <p class="eyebrow">Your records</p>
+                <h2 id="payment-proof-history-title">Submitted payment proofs</h2>
+                {% for proof in payment_proofs %}
+                    <article class="tenant-row">
+                        <div>
+                            <strong>Ksh {{ '%.2f'|format(proof.amount) }} · {{ proof.month }}</strong>
+                            <span>Submitted {{ proof.created_at.strftime('%d %b %Y at %H:%M') }}</span>
+                            {% if proof.reference %}<span>Reference: {{ proof.reference }}</span>{% endif %}
+                            {% if proof.image_path %}<a href="{{ url_for('payment_proof_image', proof_id=proof.id) }}" target="_blank" rel="noopener">View screenshot</a>{% endif %}
+                        </div>
+                        <span class="count-badge">{{ proof.status|title }}</span>
+                    </article>
+                {% endfor %}
+            </section>
+        {% endif %}
+    </div>
+    <a href="{{ url_for('dashboard') }}" class="btn secondary-action payment-back-link">Back to dashboard</a>
+</main>
 </body>
 </html>
