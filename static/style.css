@@ -7267,3 +7267,324 @@ html[data-theme="contrast"] body {
         min-height: 48px;
     }
 }
+
+/* Theme picker and contrast-safe theme colors */
+.theme-control {
+    display: flex !important;
+    align-items: center;
+    gap: 7px;
+    margin: 0;
+    color: #334155 !important;
+    font: 600 .82rem/1.2 Inter, "Segoe UI", Arial, sans-serif;
+}
+
+.theme-control select {
+    width: auto;
+    min-width: 82px;
+    min-height: 40px;
+    margin: 0;
+    padding: 7px 28px 7px 10px;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 10px;
+    background: #fff !important;
+    color: #111827 !important;
+    font-size: .9rem;
+}
+
+.theme-control-floating {
+    position: fixed;
+    z-index: 200;
+    top: 12px;
+    right: 12px;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, .12);
+}
+
+html[data-theme="light"] {
+    color-scheme: light;
+    --text: #111827;
+    --text-muted: #475569;
+    --commercial-text: #111827;
+    --commercial-muted: #475569;
+}
+
+html[data-theme="light"] .muted,
+html[data-theme="light"] .helper-text,
+html[data-theme="light"] small,
+html[data-theme="light"] th,
+html[data-theme="light"] .overview-card span,
+html[data-theme="light"] .overview-card small,
+html[data-theme="light"] .room-details span,
+html[data-theme="light"] .tenant-row span,
+html[data-theme="light"] .monthly-collection-amount span,
+html[data-theme="light"] .payment-breakdown span {
+    color: #475569 !important;
+}
+
+html[data-theme="light"] label,
+html[data-theme="light"] .auth-card label,
+html[data-theme="light"] .payment-section label,
+html[data-theme="light"] .subscription-form label,
+html[data-theme="light"] .settings-actions a,
+html[data-theme="light"] .method-label,
+html[data-theme="light"] .bank-instructions,
+html[data-theme="light"] .divider,
+html[data-theme="light"] .settings-card > p,
+html[data-theme="light"] .collection-summary .muted,
+html[data-theme="light"] .plan-features,
+html[data-theme="light"] .subscription-status p:not(.eyebrow) {
+    color: #334155 !important;
+}
+
+html[data-theme="light"] .eyebrow,
+html[data-theme="light"] .dashboard-greeting,
+html[data-theme="light"] .landlord-dashboard .dashboard-header .eyebrow,
+html[data-theme="light"] .landlord-dashboard .monthly-collection-bar .eyebrow {
+    color: #475569 !important;
+}
+
+html[data-theme="light"] .monthly-collection-amount strong {
+    color: #856404 !important;
+}
+
+html[data-theme="light"] input::placeholder,
+html[data-theme="light"] textarea::placeholder {
+    color: #64748b !important;
+    opacity: 1;
+}
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+    --page-bg: #111915;
+    --page-bg-end: #17231f;
+    --surface: #1b2823;
+    --surface-raised: #202e29;
+    --text: #edf4f1;
+    --text-muted: #b4c3bd;
+    --border: #354740;
+    --commercial-bg: #111915;
+    --commercial-surface: #1b2823;
+    --commercial-surface-soft: #202e29;
+    --commercial-text: #edf4f1;
+    --commercial-muted: #b4c3bd;
+    --commercial-border: #354740;
+    --commercial-primary: #76c7b5;
+    --commercial-primary-hover: #91d6c6;
+}
+
+html[data-theme="dark"] body,
+html[data-theme="dark"] .container {
+    background: #111915 !important;
+    color: #edf4f1 !important;
+}
+
+html[data-theme="dark"] .container {
+    border-color: #354740 !important;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, .28) !important;
+}
+
+html[data-theme="dark"] .app-topbar,
+html[data-theme="dark"] .app-navigation,
+html[data-theme="dark"] .mobile-bottom-nav,
+html[data-theme="dark"] .dashboard-header,
+html[data-theme="dark"] .my-properties-header,
+html[data-theme="dark"] .maintenance-page-header,
+html[data-theme="dark"] .reports-header,
+html[data-theme="dark"] .room-workspace-header,
+html[data-theme="dark"] .property-header,
+html[data-theme="dark"] .subscription-header,
+html[data-theme="dark"] .auth-card,
+html[data-theme="dark"] .landlord-dashboard,
+html[data-theme="dark"] .overview-card,
+html[data-theme="dark"] .attention-center,
+html[data-theme="dark"] .attention-summary-card,
+html[data-theme="dark"] .tenant-notifications,
+html[data-theme="dark"] .tenant-contact-card,
+html[data-theme="dark"] .tenant-room-card,
+html[data-theme="dark"] .tenant-rooms-section,
+html[data-theme="dark"] .payment-section,
+html[data-theme="dark"] .settings-card,
+html[data-theme="dark"] .report-metric,
+html[data-theme="dark"] .report-panel,
+html[data-theme="dark"] .property-card,
+html[data-theme="dark"] .landlord-property-card,
+html[data-theme="dark"] .tenant-row,
+html[data-theme="dark"] .room-row,
+html[data-theme="dark"] .payment-record,
+html[data-theme="dark"] .collection-summary,
+html[data-theme="dark"] .maintenance-request-list,
+html[data-theme="dark"] .maintenance-request-card,
+html[data-theme="dark"] .maintenance-form-card,
+html[data-theme="dark"] .plan-card,
+html[data-theme="dark"] .countdown-box,
+html[data-theme="dark"] .location-card,
+html[data-theme="dark"] .location-property-card,
+html[data-theme="dark"] .location-room-card,
+html[data-theme="dark"] .dashboard-actions,
+html[data-theme="dark"] .tenant-directory,
+html[data-theme="dark"] .portfolio-tools,
+html[data-theme="dark"] .destination-card,
+html[data-theme="dark"] .monthly-collection-bar {
+    border-color: #354740 !important;
+    background: #1b2823 !important;
+    color: #edf4f1 !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .2) !important;
+}
+
+html[data-theme="dark"] h1,
+html[data-theme="dark"] h2,
+html[data-theme="dark"] h3,
+html[data-theme="dark"] h4,
+html[data-theme="dark"] p,
+html[data-theme="dark"] label,
+html[data-theme="dark"] th,
+html[data-theme="dark"] td,
+html[data-theme="dark"] li,
+html[data-theme="dark"] strong,
+html[data-theme="dark"] .app-navigation-home,
+html[data-theme="dark"] .app-navigation-links a,
+html[data-theme="dark"] .mobile-bottom-nav a,
+html[data-theme="dark"] .landlord-dashboard .dashboard-header h1,
+html[data-theme="dark"] .landlord-dashboard .dashboard-header h2,
+html[data-theme="dark"] .landlord-dashboard .monthly-collection-bar h2,
+html[data-theme="dark"] .landlord-dashboard .monthly-collection-bar strong,
+html[data-theme="dark"] .landlord-dashboard .overview-card strong,
+html[data-theme="dark"] .landlord-dashboard .destination-value strong,
+html[data-theme="dark"] .landlord-dashboard .room-main strong {
+    color: #edf4f1 !important;
+}
+
+html[data-theme="dark"] .muted,
+html[data-theme="dark"] .helper-text,
+html[data-theme="dark"] small,
+html[data-theme="dark"] th,
+html[data-theme="dark"] .eyebrow,
+html[data-theme="dark"] .dashboard-greeting,
+html[data-theme="dark"] .overview-card span,
+html[data-theme="dark"] .overview-card small,
+html[data-theme="dark"] .room-details span,
+html[data-theme="dark"] .tenant-row span,
+html[data-theme="dark"] .monthly-collection-amount span,
+html[data-theme="dark"] .payment-breakdown span,
+html[data-theme="dark"] .landlord-dashboard .dashboard-header .muted,
+html[data-theme="dark"] .landlord-dashboard .dashboard-header .eyebrow {
+    color: #b4c3bd !important;
+}
+
+html[data-theme="dark"] .settings-actions a,
+html[data-theme="dark"] .collection-summary .muted,
+html[data-theme="dark"] .plan-features,
+html[data-theme="dark"] .subscription-status p:not(.eyebrow),
+html[data-theme="dark"] .method-label,
+html[data-theme="dark"] .bank-instructions {
+    color: #b4c3bd !important;
+}
+
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+    border-color: #455951 !important;
+    background: #202e29 !important;
+    color: #edf4f1 !important;
+}
+
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder {
+    color: #b4c3bd !important;
+    opacity: 1;
+}
+
+html[data-theme="dark"] .theme-control,
+html[data-theme="dark"] .theme-control select {
+    color: #edf4f1 !important;
+}
+
+html[data-theme="dark"] .theme-control select {
+    border-color: #455951 !important;
+    background: #202e29 !important;
+}
+
+html[data-theme="dark"] .theme-control-floating {
+    border-color: #455951;
+    background: #1b2823;
+}
+
+html[data-theme="dark"] .dashboard-header-meta span,
+html[data-theme="dark"] .dashboard-quick-action,
+html[data-theme="dark"] .secondary-action,
+html[data-theme="dark"] .room-filter,
+html[data-theme="dark"] .property-toggle,
+html[data-theme="dark"] .destination-edit,
+html[data-theme="dark"] .portfolio-toggle-all,
+html[data-theme="dark"] .action-menu-items {
+    border-color: #455951 !important;
+    background: #263831 !important;
+    color: #edf4f1 !important;
+}
+
+html[data-theme="dark"] .monthly-collection-amount strong {
+    color: #f0c75e !important;
+}
+
+html[data-theme="dark"] .monthly-collection-progress {
+    background: #354740;
+}
+
+html[data-theme="dark"] .countdown-banner,
+html[data-theme="dark"] .countdown-banner-active,
+html[data-theme="dark"] .subscription-reminder {
+    border-color: #725a30 !important;
+    background: #332d20 !important;
+    color: #f4e5bb !important;
+}
+
+html[data-theme="dark"] .countdown-banner h2,
+html[data-theme="dark"] .countdown-banner p,
+html[data-theme="dark"] .countdown-box strong {
+    color: #f4e5bb !important;
+}
+
+html[data-theme="dark"] .paid-pill,
+html[data-theme="dark"] .status-paid,
+html[data-theme="dark"] .status-approved {
+    border-color: #2a684a !important;
+    background: #183a2a !important;
+    color: #a7e5bb !important;
+}
+
+html[data-theme="dark"] .unpaid-badge,
+html[data-theme="dark"] .status-unpaid,
+html[data-theme="dark"] .status-pending {
+    color: #ffd28b !important;
+}
+
+html[data-theme="dark"] .mobile-bottom-nav {
+    border-color: #354740 !important;
+    background: #17231f !important;
+}
+
+@media (max-width: 768px) {
+    .app-topbar-actions {
+        gap: 8px;
+    }
+
+    .app-theme-control {
+        gap: 5px;
+        font-size: .75rem;
+    }
+
+    .app-theme-control select {
+        min-width: 76px;
+        min-height: 40px;
+        padding: 6px 22px 6px 8px;
+        font-size: .85rem;
+    }
+
+    .theme-control-floating {
+        top: 8px;
+        right: 8px;
+    }
+}

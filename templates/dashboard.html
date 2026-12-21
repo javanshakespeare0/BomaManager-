@@ -41,13 +41,6 @@
             {% if current_user.role == 'landlord' %}
             <a href="{{ url_for('add_property') }}" class="btn primary-action dashboard-primary-action">Add property</a>
             {% endif %}
-            <label class="theme-control" for="theme-selector">Theme
-                <select id="theme-selector" data-theme-selector aria-label="Choose theme">
-                    <option value="light">Light</option>
-                    <option value="dark">Dark</option>
-                    <option value="contrast">High contrast</option>
-                </select>
-            </label>
             <form method="POST" action="{{ url_for('logout') }}">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                 <button type="submit" class="logout-link">Log out</button>

@@ -5,6 +5,13 @@
         <span>BomaManager</span>
     </a>
     <div class="app-topbar-actions">
+        <label class="theme-control app-theme-control">
+            <span>Theme</span>
+            <select data-theme-selector aria-label="Choose light or dark theme">
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+            </select>
+        </label>
         <span class="profile-avatar" aria-hidden="true">{{ (current_user.name or current_user.email)[0]|upper }}</span>
         <span class="app-user-greeting">{{ current_user.name or current_user.email }}</span>
         <form method="POST" action="{{ url_for('logout') }}">
