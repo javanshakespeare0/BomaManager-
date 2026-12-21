@@ -21,10 +21,10 @@
     <form method="POST">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
         <label for="units_used">Water units used</label>
-        <input type="number" name="units_used" id="units_used" min="0" step="0.01" value="{{ bill.units_used if bill else '' }}" required>
+        <input type="number" name="units_used" id="units_used" inputmode="numeric" min="0" step="0.01" value="{{ bill.units_used if bill else '' }}" required>
 
         <label for="rate_per_unit">Amount per unit (Ksh)</label>
-        <input type="number" name="rate_per_unit" id="rate_per_unit" min="0" step="0.01" value="{{ bill.rate_per_unit if bill else '' }}" required>
+        <input type="number" name="rate_per_unit" id="rate_per_unit" inputmode="numeric" min="0" step="0.01" value="{{ bill.rate_per_unit if bill else '' }}" required>
 
         <p>Water amount: <b>Ksh <span id="water-total">{{ bill.amount if bill else '0.00' }}</span></b></p>
         <button type="submit">Save Water Bill</button>

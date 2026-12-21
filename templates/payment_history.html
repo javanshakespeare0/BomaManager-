@@ -52,7 +52,7 @@
             <h2>Total collection by month</h2>
             {% if monthly_collections %}
                 {% for month, total in monthly_collections.items() %}
-                    <div class="collection-row"><span>{{ month }}</span><strong>Ksh {{ total }}</strong></div>
+                    <div class="collection-row"><span>{{ month }}</span><strong>Ksh {{ "{:,.2f}".format(total) }}</strong></div>
                 {% endfor %}
             {% else %}
                 <p class="muted">Your monthly collection totals will appear here.</p>
@@ -79,12 +79,28 @@
         </section>
     {% elif payments %}
         {% for p in payments %}
-        <div class="property-card">
-            <p class="payment-method">{{ 'Reversed' if p.reversal else 'Payment received' }}</p>
-            <p><b>Ksh {{ p.amount }}</b> for Room {{ p.room.room_number }} at {{ p.room.property.name }}</p>
-            <p>Month: {{ p.month }} | Paid on: {{ p.date_paid.strftime('%d %b %Y') }}</p>
+        <article class="payment-receipt" id="payment-receipt-{{ p.id }}">
+            <header class="payment-receipt-header">
+                <div class="brand-lockup">
+                    <img src="{{ url_for('static', filename='logo.svg') }}" alt="" aria-hidden="true">
+                    <strong>BomaManager</strong>
+                </div>
+                <span class="payment-method">{{ 'Reversed' if p.reversal else 'Payment received' }}</span>
+            </header>
+            <div class="payment-receipt-grid">
+                <span>Tenant <strong>{{ p.tenant.name or p.tenant.email }}</strong></span>
+                <span>House / Room <strong>{{ p.room.room_number }}</strong></span>
+                <span>Amount <strong>Ksh {{ "{:,.2f}".format(p.amount) }}</strong></span>
+                <span>M-Pesa code <strong>{{ p.mpesa_code or 'Payment proof / Cash' }}</strong></span>
+                <span>Date <strong>{{ p.date_paid.strftime('%d %b %Y at %H:%M') }}</strong></span>
+                <span>Property <strong>{{ p.room.property.name }}</strong></span>
+            </div>
             {% if p.reversal %}<p class="muted">Reversed on {{ p.reversal.reversed_at.strftime('%d %b %Y') }} · {{ p.reversal.reason }}</p>{% endif %}
-        </div>
+            <footer class="payment-receipt-actions">
+                <button type="button" class="btn secondary-action" onclick="window.print()">Download / Print receipt</button>
+                <a class="btn primary-action" href="https://wa.me/?text={{ ('Payment of Ksh ' ~ ('{:,.2f}'.format(p.amount)) ~ ' for Room ' ~ p.room.room_number ~ ' on ' ~ p.date_paid.strftime('%d %b %Y') ~ '. Reference: ' ~ (p.mpesa_code or 'N/A'))|urlencode }}" target="_blank" rel="noopener">Share on WhatsApp</a>
+            </footer>
+        </article>
         {% endfor %}
     {% else %}
         <p class="empty-state">No payments yet.</p>

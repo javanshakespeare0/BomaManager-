@@ -73,11 +73,11 @@
                 <form method="POST" action="{{ url_for('stk_push', room_id=room.id) }}" class="stk-payment-form">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                     <label for="amount">Amount to pay (Ksh)</label>
-                    <input type="number" name="amount" id="amount" min="1" max="{{ balance }}" step="1" placeholder="Up to Ksh {{ balance }}" required>
+                    <input type="number" name="amount" id="amount" inputmode="numeric" min="1" max="{{ balance }}" step="1" placeholder="Up to Ksh {{ balance }}" required>
                     <label for="phone">M-Pesa phone number</label>
                     <input type="tel" name="phone" id="phone" placeholder="07XXXXXXXX or 01XXXXXXXX" autocomplete="tel" required>
                     <small>Use the phone number registered with M-Pesa.</small>
-                    <button type="submit" class="btn primary-action">Pay Ksh {{ '%.2f'|format(balance) }} with M-Pesa</button>
+                    <button type="submit" class="btn primary-action" data-stk-submit>Pay Ksh {{ "{:,.2f}".format(balance) }} with M-Pesa</button>
                 </form>
             </section>
 
@@ -99,7 +99,7 @@
                     <form method="POST" action="{{ url_for('submit_payment_proof', room_id=room.id) }}" enctype="multipart/form-data">
                         <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                         <label for="proof-amount">Amount paid (Ksh)</label>
-                        <input type="number" id="proof-amount" name="amount" min="0.01" max="{{ balance }}" step="0.01" required>
+                        <input type="number" id="proof-amount" name="amount" inputmode="numeric" min="0.01" max="{{ balance }}" step="0.01" required>
                         <label for="proof-reference">Transaction reference (optional)</label>
                         <input type="text" id="proof-reference" name="reference" maxlength="100">
                         <label for="proof-message">Payment message (optional)</label>
@@ -133,5 +133,13 @@
     </div>
     <a href="{{ url_for('dashboard') }}" class="btn secondary-action payment-back-link">Back to dashboard</a>
 </main>
+<script>
+    document.querySelectorAll('[data-stk-submit]').forEach(function (button) {
+        button.closest('form').addEventListener('submit', function () {
+            button.disabled = true;
+            button.textContent = 'Sending STK Push...';
+        });
+    });
+</script>
 </body>
 </html>

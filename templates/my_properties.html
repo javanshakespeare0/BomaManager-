@@ -62,6 +62,10 @@
             {% endfor %}
         </section>
     {% else %}
+        <div class="portfolio-search-wrap">
+            <label for="property-search">Search properties</label>
+            <input type="search" id="property-search" placeholder="Search by name, phone, house no..." autocomplete="off">
+        </div>
         <section class="location-summary-grid" aria-label="Location summary">
             <article><span>Properties</span><strong>{{ active_group.property_count }}</strong></article>
             <article><span>Total rooms</span><strong>{{ active_group.room_count }}</strong></article>
@@ -172,5 +176,16 @@
         </div>
     {% endif %}
 </main>
+<script>
+    const propertySearch = document.getElementById('property-search');
+    if (propertySearch) {
+        propertySearch.addEventListener('input', function () {
+            const query = propertySearch.value.trim().toLowerCase();
+            document.querySelectorAll('.location-property-card, .location-room-card').forEach(function (item) {
+                item.hidden = Boolean(query) && !item.textContent.toLowerCase().includes(query);
+            });
+        });
+    }
+</script>
 </body>
 </html>

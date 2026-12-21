@@ -32,7 +32,7 @@
             <input type="text" name="title" id="title" value="{{ bill.title if bill else 'Miscellaneous bill' }}" required>
 
             <label for="amount">Amount (Ksh)</label>
-            <input type="number" name="amount" id="amount" min="0" step="0.01" value="{{ '%.2f'|format(bill.amount) if bill else '' }}" required>
+            <input type="number" name="amount" id="amount" inputmode="numeric" min="0" step="0.01" value="{{ '%.2f'|format(bill.amount) if bill else '' }}" required>
 
             <label for="note">Note (optional)</label>
             <input type="text" name="note" id="note" value="{{ bill.note if bill else '' }}" placeholder="e.g. generator, repair, gate fee">

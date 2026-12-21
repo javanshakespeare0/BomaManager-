@@ -122,7 +122,11 @@
                 </article>
             {% endfor %}
         {% else %}
-            <p class="maintenance-empty-state">No maintenance requests yet. New reports will appear here.</p>
+            <div class="maintenance-empty-state">
+                <span class="maintenance-empty-icon" aria-hidden="true">✓</span>
+                <strong>No requests yet - All good!</strong>
+                <p>New maintenance reports will appear here.</p>
+            </div>
         {% endif %}
     </section>
     </div>

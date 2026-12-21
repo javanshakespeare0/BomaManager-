@@ -19,7 +19,7 @@
             </a>
             {% endif %}
             <p class="eyebrow dashboard-greeting">{% if current_user.role == 'landlord' %}Landlord workspace{% else %}Your BomaManager workspace{% endif %}</p>
-            <h1>Karibu, {{ current_user.name or current_user.email }}</h1>
+            <h1><span class="dashboard-name-avatar profile-avatar" aria-hidden="true">{{ (current_user.name or current_user.email)[0]|upper }}</span>Karibu, {{ current_user.name or current_user.email }}</h1>
             <p class="muted">
                 {% if current_user.role == 'landlord' %}
                     Your portfolio, occupancy and rent activity — organized in one clear view.
@@ -69,12 +69,31 @@
             <button type="button" role="tab" id="workspace-tab-tenants" aria-controls="workspace-panel-tenants" aria-selected="false" data-workspace-tab="tenants">Tenants <span>{{ tenants|length }}</span></button>
         </nav>
         <div data-dashboard-panel="overview">
+        {% set portfolio_totals = namespace(expected=0, pending=0) %}
+        {% for property in properties %}
+            {% for portfolio_room in rooms_by_property[property.id] %}
+                {% if portfolio_room.tenant %}
+                    {% set portfolio_totals.expected = portfolio_totals.expected + portfolio_room.rent_amount %}
+                    {% set portfolio_payment = payments_by_room.get(portfolio_room.id) %}
+                    {% if portfolio_payment %}
+                        {% set portfolio_totals.pending = portfolio_totals.pending + portfolio_payment.balance %}
+                    {% endif %}
+                {% endif %}
+            {% endfor %}
+        {% endfor %}
         <section class="monthly-collection-bar">
             <div>
                 <p class="eyebrow">{{ current_month_label }}</p>
                 <h2>Monthly collection</h2>
             </div>
-            <strong>Ksh {{ '%.2f'|format(total_month_collection) }}</strong>
+            <div class="monthly-collection-amount">
+                <strong>Ksh {{ "{:,.2f}".format(total_month_collection) }}</strong>
+                <span>Collected this month</span>
+            </div>
+            <div class="monthly-collection-progress" aria-label="Monthly collection progress">
+                {% set collected_percent = (100 * total_month_collection / portfolio_totals.expected) if portfolio_totals is defined and portfolio_totals.expected > 0 else 0 %}
+                <span style="width: {% if collected_percent > 100 %}100{% else %}{{ collected_percent }}{% endif %}%"></span>
+            </div>
         </section>
         <nav class="dashboard-quick-actions" aria-label="Quick actions">
             <a class="dashboard-quick-action dashboard-quick-action-primary" href="{{ url_for('add_property') }}"><span aria-hidden="true">＋</span>Add property</a>
@@ -84,31 +103,19 @@
         </nav>
 
         <section class="overview-grid" aria-label="Portfolio overview">
-            {% set portfolio_totals = namespace(expected=0, pending=0) %}
-            {% for property in properties %}
-                {% for portfolio_room in rooms_by_property[property.id] %}
-                    {% if portfolio_room.tenant %}
-                        {% set portfolio_totals.expected = portfolio_totals.expected + portfolio_room.rent_amount %}
-                        {% set portfolio_payment = payments_by_room.get(portfolio_room.id) %}
-                        {% if portfolio_payment %}
-                            {% set portfolio_totals.pending = portfolio_totals.pending + portfolio_payment.balance %}
-                        {% endif %}
-                    {% endif %}
-                {% endfor %}
-            {% endfor %}
             <div class="overview-card">
                 <span>Total rent expected</span>
-                <strong>Ksh {{ '%.2f'|format(portfolio_totals.expected) }}</strong>
+                <strong>Ksh {{ "{:,.2f}".format(portfolio_totals.expected) }}</strong>
                 <small>Across occupied rooms</small>
             </div>
             <div class="overview-card">
                 <span>Collected this month</span>
-                <strong>Ksh {{ '%.2f'|format(total_month_collection) }}</strong>
+                <strong>Ksh {{ "{:,.2f}".format(total_month_collection) }}</strong>
                 <small>{{ current_month_label }}</small>
             </div>
             <div class="overview-card">
                 <span>Pending balance</span>
-                <strong>Ksh {{ '%.2f'|format(portfolio_totals.pending) }}</strong>
+                <strong>Ksh {{ "{:,.2f}".format(portfolio_totals.pending) }}</strong>
                 <small>Current billing periods</small>
             </div>
             <div class="overview-card">
@@ -298,10 +305,15 @@
                     <a href="{{ url_for('add_tenant') }}" class="btn secondary-action">Add tenant</a>
                 </div>
             </div>
+            <div class="directory-search">
+                <label for="tenant-directory-search">Search tenants</label>
+                <input type="search" id="tenant-directory-search" placeholder="Search by name, phone, house no..." autocomplete="off">
+            </div>
             {% if tenants %}
                 <div class="tenant-list">
                     {% for tenant in tenants %}
                         <div class="tenant-row">
+                            <span class="profile-avatar tenant-row-avatar" aria-hidden="true">{{ (tenant.name or tenant.email)[0]|upper }}</span>
                             <div>
                                 <strong>{{ tenant.name or tenant.email }}</strong>
                                 <span>{{ tenant.email }}</span>
@@ -664,6 +676,30 @@
                     <div><span>Total due</span><strong>Ksh {{ total_amount }}</strong></div>
                     <div><span>Balance</span><strong>Ksh {{ balance }}</strong></div>
                 </div>
+                <section class="tenant-statement" aria-labelledby="tenant-statement-title">
+                    <div class="section-heading">
+                        <div>
+                            <p class="eyebrow">Account statement</p>
+                            <h3 id="tenant-statement-title">Recent balance</h3>
+                        </div>
+                    </div>
+                    <div class="tenant-statement-table" role="table" aria-label="Tenant rent statement">
+                        <div class="tenant-statement-row tenant-statement-head" role="row">
+                            <span role="columnheader">Month</span>
+                            <span role="columnheader">Rent</span>
+                            <span role="columnheader">Paid</span>
+                            <span role="columnheader">Balance</span>
+                            <span role="columnheader">Status</span>
+                        </div>
+                        <div class="tenant-statement-row" role="row">
+                            <strong role="cell">{{ current_period.label if current_period else 'Current period' }}</strong>
+                            <span role="cell">Ksh {{ "{:,.2f}".format(total_amount) }}</span>
+                            <span role="cell">Ksh {{ "{:,.2f}".format(total_paid) }}</span>
+                            <span role="cell">Ksh {{ "{:,.2f}".format(balance) }}</span>
+                            <span role="cell"><span class="statement-status {{ 'paid' if paid else 'pending' }}">{{ 'PAID' if paid else 'PENDING' }}</span></span>
+                        </div>
+                    </div>
+                </section>
                 <div class="tenant-rent-progress">
                     <div class="tenant-rent-progress-heading">
                         <span>Payment progress</span>
@@ -842,6 +878,15 @@
             );
 
             if (searchInput) searchInput.addEventListener('input', updatePortfolio);
+            const tenantSearch = landlordDashboard.querySelector('#tenant-directory-search');
+            if (tenantSearch) {
+                tenantSearch.addEventListener('input', function () {
+                    const query = tenantSearch.value.trim().toLocaleLowerCase();
+                    landlordDashboard.querySelectorAll('.tenant-directory .tenant-row').forEach(function (row) {
+                        row.hidden = Boolean(query) && !row.textContent.toLocaleLowerCase().includes(query);
+                    });
+                });
+            }
             if (toggleAllButton) {
                 toggleAllButton.addEventListener('click', function () {
                     const visibleCards = propertyCards.filter(function (card) { return !card.hidden; });

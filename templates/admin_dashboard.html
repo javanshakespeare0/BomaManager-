@@ -140,12 +140,12 @@
         <tbody>
         {% for payment in bank_payments %}
           <tr>
-            <td>{{ payment.user.email }}</td>
-            <td>{{ payment.plan|title }}</td>
-            <td>Ksh {{ payment.amount }}</td>
-            <td>{{ payment.reference }}</td>
-            <td>{{ payment.submitted_at.strftime('%d %b %Y') }}</td>
-            <td>
+            <td data-label="Landlord">{{ payment.user.email }}</td>
+            <td data-label="Plan">{{ payment.plan|title }}</td>
+            <td data-label="Amount">Ksh {{ payment.amount }}</td>
+            <td data-label="Reference">{{ payment.reference }}</td>
+            <td data-label="Submitted">{{ payment.submitted_at.strftime('%d %b %Y') }}</td>
+            <td data-label="Actions">
               <form method="POST" action="{{ url_for('admin.approve_bank_subscription', payment_id=payment.id) }}" style="display:inline">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                 <button type="submit">Approve</button>
