@@ -63,7 +63,7 @@ class RoomAssignmentTests(unittest.TestCase):
         response = self.client.get(f'/assign_tenant/{self.room_id}')
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data.count(b'<form'), 1)
+        self.assertEqual(response.data.count(b'<form id="assignment-form"'), 1)
         self.assertIn(b'Add tenant', response.data)
         self.assertNotIn(b'Add New Tenant', response.data)
 

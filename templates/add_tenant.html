@@ -7,39 +7,60 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script src="{{ url_for('static', filename='theme.js') }}"></script>
 </head>
-<body>
+<body class="tenant-form-page">
 {% include '_app_navigation.html' %}
-<div class="container auth-shell">
-    <div class="auth-card">
-        <h1>Add Tenant</h1>
+<main class="container tenant-form-shell">
+    <header class="tenant-form-header">
+        <div>
+            <p class="eyebrow">Tenant management</p>
+            <h1>Add a tenant</h1>
+            <p class="muted">Create a tenant account and share a secure temporary password.</p>
+        </div>
+        <a class="tenant-form-back" href="{{ url_for('dashboard') }}">Back to dashboard</a>
+    </header>
+
+    <section class="tenant-form-layout">
+        <article class="tenant-form-card">
+            <header>
+                <span class="tenant-form-icon" aria-hidden="true">♙</span>
+                <div>
+                    <p class="eyebrow">Account details</p>
+                    <h2>Tenant information</h2>
+                </div>
+            </header>
         {% with messages = get_flashed_messages() %}
             {% if messages %}
                 <div class="flash">{{ messages[0] }}</div>
             {% endif %}
         {% endwith %}
 
-        <form method="POST">
+            <form method="POST" class="tenant-details-form">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
             <label for="name">Tenant name</label>
             <input type="text" id="name" name="name" placeholder="Full name" required>
 
             <label for="email">Tenant email</label>
-            <input type="email" id="email" name="email" placeholder="tenant@email.com" required>
+                <input type="email" id="email" name="email" placeholder="tenant@example.com" required autocomplete="email">
 
             <label for="contact_number">Phone number</label>
-            <input type="tel" id="contact_number" name="contact_number" placeholder="0712345678" maxlength="30">
+                <input type="tel" id="contact_number" name="contact_number" placeholder="0712345678" maxlength="30" autocomplete="tel">
 
-            <button type="submit" class="btn primary-action">Create tenant account</button>
+                <button type="submit" class="btn primary-action tenant-create-button">Create tenant account</button>
         </form>
+        </article>
 
-        <p class="helper-text">
-            A temporary password will be created: <strong>temp123</strong>
-        </p>
-
-        <div class="auth-links">
-            <a href="{{ url_for('dashboard') }}">Back to dashboard</a>
-        </div>
-    </div>
-</div>
+        <aside class="tenant-form-note">
+            <span class="tenant-form-note-icon" aria-hidden="true">✓</span>
+            <p class="eyebrow">What happens next</p>
+            <h2>Account ready to use</h2>
+            <p>We will create the tenant account and generate a temporary password automatically.</p>
+            <ul>
+                <li>The tenant can log in with their email</li>
+                <li>They will be prompted to secure their account</li>
+                <li>You can assign a room from the dashboard</li>
+            </ul>
+        </aside>
+    </section>
+</main>
 </body>
 </html>
