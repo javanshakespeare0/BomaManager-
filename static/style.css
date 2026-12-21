@@ -7587,4 +7587,35 @@ html[data-theme="dark"] .mobile-bottom-nav {
         top: 8px;
         right: 8px;
     }
+
+    .dashboard-page .landlord-dashboard .room-actions .action-menu[open] {
+        z-index: 150;
+    }
+
+    .dashboard-page .landlord-dashboard .room-actions .action-menu-items {
+        position: absolute;
+        top: auto;
+        right: 0;
+        bottom: calc(100% + 8px);
+        width: min(280px, calc(100vw - 32px));
+        min-width: 0;
+        max-width: calc(100vw - 32px);
+        max-height: 60vh;
+        max-height: min(60vh, 360px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        box-sizing: border-box;
+        z-index: 151;
+    }
+}
+
+.action-menu[open] {
+    z-index: 150;
+}
+
+.action-menu-items {
+    max-height: 60vh;
+    max-height: min(60vh, 360px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
