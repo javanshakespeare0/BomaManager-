@@ -29,6 +29,13 @@
                     Finish setting up your account to get started.
                 {% endif %}
             </p>
+            {% if current_user.role == 'landlord' %}
+            <div class="dashboard-header-meta" aria-label="Portfolio summary">
+                <span>{{ current_month_label }}</span>
+                <span>{{ properties|length }} {{ 'property' if properties|length == 1 else 'properties' }}</span>
+                <span>{{ occupied_rooms }} occupied rooms</span>
+            </div>
+            {% endif %}
         </div>
         <div class="dashboard-header-actions">
             {% if current_user.role == 'landlord' %}

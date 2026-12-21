@@ -1334,33 +1334,36 @@ label {
 .auth-shell {
     display: grid;
     width: 100%;
-    max-width: 1120px;
-    min-height: min(800px, calc(100svh - 48px));
+    max-width: 1180px;
+    min-height: min(760px, calc(100svh - 48px));
     grid-template-columns: minmax(0, 1.1fr) minmax(350px, .8fr);
     align-items: center;
     gap: clamp(24px, 6vw, 72px);
     margin: 24px auto;
-    padding: clamp(24px, 6vw, 64px);
+    padding: clamp(28px, 5vw, 58px);
     border: 1px solid var(--commercial-border);
     border-radius: 24px;
-    background: linear-gradient(135deg, #f4faf6 0%, #fff 52%);
-    box-shadow: var(--commercial-shadow);
+    background:
+        radial-gradient(circle at 12% 18%, rgba(22, 163, 74, .10), transparent 18rem),
+        radial-gradient(circle at 88% 82%, rgba(245, 158, 11, .10), transparent 14rem),
+        linear-gradient(135deg, #f7faf8 0%, #fff 58%);
+    box-shadow: 0 24px 60px rgba(15, 61, 46, .11);
 }
 
 .auth-card {
     width: 100%;
-    max-width: 440px;
+    max-width: 430px;
     margin: 0 auto;
-    padding: clamp(22px, 3vw, 34px);
+    padding: clamp(24px, 3vw, 36px);
     border: 1px solid var(--commercial-border);
-    border-radius: 20px;
+    border-radius: 22px;
     background: #fff;
-    box-shadow: 0 18px 48px rgba(15, 23, 42, .08);
+    box-shadow: 0 22px 54px rgba(15, 61, 46, .13);
 }
 
 .auth-card h1 {
-    margin: 20px 0 8px;
-    font-size: clamp(1.7rem, 3vw, 2.2rem);
+    margin: 0 0 8px;
+    font-size: clamp(1.7rem, 3vw, 2.15rem);
 }
 
 .auth-card form > input:not([type="hidden"]),
@@ -1388,14 +1391,32 @@ label {
 }
 
 .landing-copy {
+    position: relative;
     max-width: 540px;
+}
+
+.landing-copy::after {
+    position: absolute;
+    z-index: -1;
+    right: -24px;
+    bottom: -42px;
+    width: 190px;
+    height: 190px;
+    border: 1px solid rgba(22, 163, 74, .10);
+    border-radius: 50%;
+    box-shadow:
+        0 0 0 28px rgba(22, 163, 74, .035),
+        0 0 0 56px rgba(22, 163, 74, .018);
+    content: "";
 }
 
 .landing-copy .eyebrow {
     display: inline-flex;
+    margin-bottom: 18px;
     padding: 8px 12px;
     border-radius: 999px;
-    background: #e5f4eb;
+    background: #edf7f1;
+    border: 1px solid #d7eadf;
     color: #176345;
     font-size: .75rem;
     font-weight: 800;
@@ -1405,46 +1426,79 @@ label {
 
 .landing-copy h1 {
     max-width: 600px;
-    margin: 20px 0;
+    margin: 0 0 18px;
     color: var(--commercial-primary);
-    font-size: clamp(2.4rem, 5vw, 4.25rem);
-    line-height: 1.05;
-    letter-spacing: -.065em;
+    font-size: clamp(2.65rem, 5vw, 4.35rem);
+    line-height: 1.02;
+    letter-spacing: -.075em;
 }
 
-.landing-copy > p {
+.landing-description {
     max-width: 490px;
     color: #52635d;
     font-size: 1.08rem;
     line-height: 1.7;
 }
 
+.landing-audience {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 18px;
+}
+
+.landing-audience span {
+    display: inline-flex;
+    min-height: 34px;
+    align-items: center;
+    padding: 7px 11px;
+    border: 1px solid #dfe8e4;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .82);
+    color: #52635d;
+    font-size: .78rem;
+    font-weight: 750;
+}
+
 .landing-feature-list {
     display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
-    margin: 28px 0 0;
+    margin: 24px 0 0;
     padding: 0;
     list-style: none;
 }
 
 .landing-feature-list li {
     display: flex;
+    min-height: 68px;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
+    padding: 10px;
+    border: 1px solid #e1ebe6;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .82);
     color: #334155;
-    font-size: .92rem;
+    font-size: .82rem;
+    line-height: 1.35;
     font-weight: 650;
 }
 
-.landing-feature-list li span {
+.landing-feature-list li > span:first-child {
     display: inline-grid;
-    width: 34px;
-    height: 34px;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
     place-items: center;
-    border-radius: 11px;
+    border-radius: 12px;
     background: #eaf8ef;
     color: #16834a;
     font-size: 1rem;
+}
+
+.landing-feature-list li > span:last-child {
+    min-width: 0;
+    color: #334155;
 }
 
 .register-card {
@@ -1943,7 +1997,7 @@ label {
 
 @media (min-width: 701px) {
     body:not(:has(.app-navigation)) .auth-shell {
-        width: min(calc(100% - 48px), 1120px);
+        width: min(calc(100% - 48px), 1180px);
     }
 
     .landlord-dashboard .overview-grid {
@@ -2175,8 +2229,28 @@ label {
         border-radius: 18px;
     }
 
+    .auth-card {
+        order: -1;
+    }
+
     .landing-copy {
         padding: 6px 2px;
+    }
+
+    .landing-copy .brand-lockup {
+        display: none;
+    }
+
+    .landing-copy .eyebrow {
+        margin-bottom: 10px;
+    }
+
+    .landing-audience {
+        margin-top: 12px;
+    }
+
+    .landing-copy::after {
+        display: none;
     }
 
     .landing-copy h1 {
@@ -2184,24 +2258,25 @@ label {
         font-size: clamp(2.15rem, 10vw, 3.1rem);
     }
 
-    .landing-copy > p {
+    .landing-description {
         font-size: .96rem;
     }
 
     .landing-feature-list {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: 1fr;
         gap: 10px;
         margin-top: 19px;
     }
 
     .landing-feature-list li {
-        align-items: flex-start;
-        gap: 8px;
+        min-height: 58px;
+        align-items: center;
+        gap: 10px;
         font-size: .77rem;
         line-height: 1.4;
     }
 
-    .landing-feature-list li span {
+    .landing-feature-list li > span:first-child {
         width: 28px;
         height: 28px;
         flex: 0 0 28px;
