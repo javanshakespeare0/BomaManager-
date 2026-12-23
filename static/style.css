@@ -1303,6 +1303,7 @@ input, select {
     position: relative;
     margin-bottom: 8px;
 }
+.auth-card form .password-field input { margin-bottom: 0; }
 .password-field input { padding-right: 48px; }
 .password-toggle {
     position: absolute;
@@ -7007,6 +7008,15 @@ html[data-theme="contrast"] body {
         align-items: center;
         justify-content: center;
         font-size: 16px;
+    }
+
+    .auth-card .password-toggle {
+        display: grid;
+        width: 32px;
+        min-height: 32px;
+        height: 32px;
+        padding: 0;
+        justify-content: center;
     }
 
     .role-card-group {

@@ -67,6 +67,31 @@ class RoomAssignmentTests(unittest.TestCase):
         self.assertIn(b'Add tenant', response.data)
         self.assertNotIn(b'Add New Tenant', response.data)
 
+    def test_add_room_suggests_next_number_and_allows_custom_name(self):
+        with app.app_context():
+            room = db.session.get(Room, self.room_id)
+            room.room_number = 'SR-09'
+            db.session.commit()
+
+        response = self.client.get(f'/add_room/{self.property_id}')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'value="SR-10"', response.data)
+
+        response = self.client.post(
+            f'/add_room/{self.property_id}',
+            data={'room_number': 'Penthouse', 'rent': '12000'},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        with app.app_context():
+            self.assertIsNotNone(
+                Room.query.filter_by(
+                    property_id=self.property_id,
+                    room_number='Penthouse',
+                ).first()
+            )
+
     def test_landlord_can_assign_a_linked_tenant(self):
         response = self.client.post(
             f'/assign_tenant/{self.room_id}',

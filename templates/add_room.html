@@ -14,7 +14,7 @@
     <form method="POST" class="room-form">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
         <label for="room_number">Room number</label>
-        <input type="text" id="room_number" name="room_number" placeholder="Room Number e.g. A1" value="{{ room.room_number if room else '' }}" {% if room %}readonly{% endif %} required>
+        <input type="text" id="room_number" name="room_number" placeholder="Room number" value="{{ room.room_number if room else suggested_room_number }}" {% if room %}readonly{% endif %} required>
         <label for="rent">Rent amount</label>
         <input type="number" id="rent" name="rent" inputmode="numeric" placeholder="Rent Amount" value="{{ room.rent_amount if room else '' }}" min="1" step="0.01" required>
         <button type="submit">{{ 'Save rent amount' if room else 'Add Room' }}</button>

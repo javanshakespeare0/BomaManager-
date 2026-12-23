@@ -772,6 +772,31 @@ def generate_room_numbers(room_type, room_count, prefix=None, start_number=1):
     return room_numbers
 
 
+def suggest_next_room_number(property_id):
+    room_numbers = [
+        room_number
+        for (room_number,) in Room.query.with_entities(Room.room_number)
+        .filter_by(property_id=property_id)
+        .order_by(Room.id.desc())
+        .all()
+    ]
+    latest_numbered_room = None
+    for room_number in room_numbers:
+        latest_numbered_room = re.fullmatch(r'(.*?)(\d+)', room_number or '')
+        if latest_numbered_room:
+            break
+    if latest_numbered_room:
+        prefix, suffix = latest_numbered_room.groups()
+        matching_numbers = []
+        for room_number in room_numbers:
+            match = re.fullmatch(r'(.*?)(\d+)', room_number or '')
+            if match and match.group(1).casefold() == prefix.casefold():
+                matching_numbers.append(int(match.group(2)))
+        next_number = max(matching_numbers, default=int(suffix)) + 1
+        return f'{prefix}{next_number:0{len(suffix)}d}'
+    return f'Room {len(room_numbers) + 1}'
+
+
 def format_phone(phone):
     return format_kenyan_phone(phone)
 
@@ -2808,7 +2833,11 @@ def add_room(prop_id):
             rent_amount = Decimal('0')
         if not room_number or rent_amount <= 0:
             flash('Enter a room number and a valid rent amount.')
-            return render_template('add_room.html', prop=prop)
+            return render_template(
+                'add_room.html',
+                prop=prop,
+                suggested_room_number=room_number or suggest_next_room_number(prop_id),
+            )
         if not current_user.can_add_more_rooms():
             flash('Basic allows a maximum of 20 rooms. Choose Pro to add more rooms and properties.', 'warning')
             return redirect(url_for('subscription_page', upgrade='pro'))
@@ -2817,7 +2846,11 @@ def add_room(prop_id):
         db.session.commit()
         flash('Room Added!')
         return redirect(url_for('dashboard'))
-    return render_template('add_room.html', prop=prop)
+    return render_template(
+        'add_room.html',
+        prop=prop,
+        suggested_room_number=suggest_next_room_number(prop_id),
+    )
 
 @app.route('/delete_room/<int:room_id>', methods=['POST'])
 @login_required
