@@ -7629,3 +7629,514 @@ html[data-theme="dark"] .mobile-bottom-nav {
     overflow-y: auto;
     overscroll-behavior: contain;
 }
+
+/* Shared color tokens and final theme overrides for every application view. */
+:root {
+    --bg: #F6F7F9;
+    --card: #FFFFFF;
+    --text: #111827;
+    --text-muted: #6B7280;
+    --border: #E5E7EB;
+    --input-bg: #FFFFFF;
+}
+
+html[data-theme="dark"] {
+    --bg: #0B1220;
+    --card: #111827;
+    --text: #F9FAFB;
+    --text-muted: #9CA3AF;
+    --border: #1F2937;
+    --input-bg: #1F2937;
+    --background: var(--bg);
+    --page-bg: var(--bg);
+    --surface: var(--card);
+    --surface-raised: var(--card);
+    --commercial-bg: var(--bg);
+    --commercial-surface: var(--card);
+    --commercial-surface-soft: #1F2937;
+    --commercial-text: var(--text);
+    --commercial-muted: var(--text-muted);
+    --commercial-border: var(--border);
+}
+
+html,
+body {
+    background: var(--bg) !important;
+    color: var(--text) !important;
+}
+
+html[data-theme="dark"] body {
+    background: var(--bg) !important;
+    background-image: none !important;
+}
+
+html[data-theme="dark"] body :is(
+    .container,
+    .auth-card,
+    .dashboard-header,
+    .my-properties-header,
+    .maintenance-page-header,
+    .reports-header,
+    .room-workspace-header,
+    .property-header,
+    .subscription-header,
+    .overview-card,
+    .monthly-collection-bar,
+    .property-card,
+    .tenant-row,
+    .room-row,
+    .report-panel,
+    .report-metric,
+    .location-card,
+    .location-property-card,
+    .location-room-card,
+    .location-summary-grid article,
+    .payment-record,
+    .payment-proof-card,
+    .payment-proof-history,
+    .attention-center,
+    .attention-row,
+    .attention-summary-card,
+    .maintenance-layout,
+    .maintenance-form-card,
+    .maintenance-request-list,
+    .maintenance-request-card,
+    .maintenance-empty-state,
+    .maintenance-empty-room,
+    .settings-card,
+    .tenant-form-card,
+    .tenant-form-note,
+    .tenant-room-card,
+    .tenant-rooms-section,
+    .tenant-notifications,
+    .tenant-contact-card,
+    .payment-section,
+    .payment-receipt,
+    .tenant-statement,
+    .collection-summary,
+    .plan-card,
+    .payment-method,
+    .destination-card,
+    .destination-value,
+    .portfolio-search-wrap,
+    .directory-search,
+    .filter-bar,
+    .modal,
+    .modal-content,
+    [role="dialog"],
+    .popup,
+    .toast,
+    .toast-message
+) {
+    border-color: var(--border) !important;
+    background: var(--card) !important;
+    color: var(--text) !important;
+    box-shadow: none;
+}
+
+html[data-theme="dark"] body :is(
+    .container,
+    .dashboard-header,
+    .my-properties-header,
+    .maintenance-page-header,
+    .reports-header,
+    .room-workspace-header,
+    .property-header,
+    .subscription-header,
+    .overview-card,
+    .monthly-collection-bar,
+    .property-card,
+    .tenant-row,
+    .room-row,
+    .report-panel,
+    .report-metric,
+    .location-card,
+    .location-property-card,
+    .location-room-card,
+    .location-summary-grid article,
+    .payment-record,
+    .payment-proof-card,
+    .payment-proof-history,
+    .attention-center,
+    .attention-row,
+    .attention-summary-card,
+    .maintenance-layout,
+    .maintenance-form-card,
+    .maintenance-request-list,
+    .maintenance-request-card,
+    .maintenance-empty-state,
+    .maintenance-empty-room,
+    .settings-card,
+    .tenant-form-card,
+    .tenant-form-note,
+    .tenant-room-card,
+    .tenant-rooms-section,
+    .tenant-notifications,
+    .tenant-contact-card,
+    .payment-section,
+    .payment-receipt,
+    .tenant-statement,
+    .collection-summary,
+    .plan-card,
+    .payment-method,
+    .destination-card,
+    .destination-value,
+    .portfolio-search-wrap,
+    .directory-search,
+    .filter-bar,
+    .modal,
+    .modal-content,
+    [role="dialog"],
+    .popup,
+    .toast,
+    .toast-message
+) :where(*) {
+    color: var(--text) !important;
+}
+
+html[data-theme="dark"] body :is(
+    .muted,
+    .text-muted,
+    .helper,
+    .helper-text,
+    .form-help,
+    .maintenance-request-meta,
+    .maintenance-request-tenant,
+    .attention-row-details small,
+    .location-card-label,
+    .location-card-meta,
+    .location-room-rent,
+    .location-room-tenant > span,
+    .location-room-setup-note,
+    .monthly-collection-amount span
+) {
+    color: var(--text-muted) !important;
+}
+
+.dashboard-page .landlord-dashboard .dashboard-header {
+    background: var(--card) !important;
+    color: var(--text) !important;
+}
+
+.dashboard-page .landlord-dashboard .dashboard-header h1,
+.dashboard-page .landlord-dashboard .dashboard-header h1 strong {
+    color: var(--text) !important;
+}
+
+.dashboard-page .landlord-dashboard .dashboard-header .muted {
+    color: var(--text-muted) !important;
+}
+
+.dashboard-page .landlord-dashboard .dashboard-header-meta span {
+    border-color: var(--border) !important;
+    background: var(--bg) !important;
+    color: var(--text-muted) !important;
+}
+
+html[data-theme="dark"] .dashboard-page .landlord-dashboard .dashboard-header h1,
+html[data-theme="dark"] .dashboard-page .landlord-dashboard .dashboard-header h1 strong {
+    color: var(--text) !important;
+}
+
+html[data-theme="dark"] .dashboard-page .landlord-dashboard .dashboard-header-meta span {
+    border-color: var(--border) !important;
+    background: var(--card) !important;
+    color: var(--text-muted) !important;
+}
+
+html[data-theme="dark"] body {
+    color: var(--text) !important;
+}
+
+html[data-theme="dark"] :is(input, select, textarea) {
+    border: 1px solid var(--border) !important;
+    background: var(--input-bg) !important;
+    color: var(--text) !important;
+    color-scheme: dark;
+}
+
+html[data-theme="dark"] :is(input, textarea)::placeholder {
+    color: var(--text-muted) !important;
+    opacity: 1;
+}
+
+html[data-theme="dark"] select option {
+    background: var(--input-bg);
+    color: var(--text);
+}
+
+html[data-theme="dark"] :is(input, select, textarea):focus {
+    border-color: #34D399 !important;
+}
+
+html[data-theme="dark"] :is(table, .report-table, .room-workspace-table) {
+    border-color: var(--border) !important;
+    color: var(--text) !important;
+}
+
+html[data-theme="dark"] :is(table, .report-table, .room-workspace-table) thead,
+html[data-theme="dark"] :is(table, .report-table, .room-workspace-table) th {
+    border-color: var(--border) !important;
+    background: #1F2937 !important;
+    color: var(--text) !important;
+}
+
+html[data-theme="dark"] :is(table, .report-table, .room-workspace-table) tbody,
+html[data-theme="dark"] :is(table, .report-table, .room-workspace-table) tbody tr,
+html[data-theme="dark"] :is(table, .report-table, .room-workspace-table) tbody td {
+    border-color: var(--border) !important;
+    background: var(--card) !important;
+    color: var(--text) !important;
+}
+
+html[data-theme="dark"] :is(.landlord-workspace-tabs, .room-filter-bar, .maintenance-filter-form) {
+    border-color: var(--border) !important;
+    background: var(--card) !important;
+}
+
+html[data-theme="dark"] :is(
+    .landlord-workspace-tabs button,
+    .landlord-workspace-tabs [role="tab"],
+    .room-filter,
+    .secondary-action,
+    .logout-link,
+    .app-logout,
+    .copy-button,
+    .property-toggle,
+    .portfolio-toggle-all,
+    .password-toggle,
+    .destination-edit,
+    .tenant-form-back,
+    .google-btn
+) {
+    border-color: var(--border) !important;
+    background: transparent !important;
+    color: var(--text) !important;
+    box-shadow: none !important;
+}
+
+html[data-theme="dark"] :is(
+    .landlord-workspace-tabs button:not([aria-selected="true"]):not(.is-active),
+    .landlord-workspace-tabs [role="tab"]:not([aria-selected="true"]),
+    .room-filter:not(.is-active)
+) {
+    background: var(--card) !important;
+    color: var(--text-muted) !important;
+}
+
+html[data-theme="dark"] :is(
+    .landlord-workspace-tabs button[aria-selected="true"],
+    .landlord-workspace-tabs button.is-active,
+    .landlord-workspace-tabs [role="tab"][aria-selected="true"],
+    .room-filter.is-active
+) {
+    border-color: transparent !important;
+    background: #0F513F !important;
+    color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] :is(.primary-action, .auth-submit, .dashboard-quick-action-primary, .tenant-quick-action-primary) {
+    background: #0F513F !important;
+    color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] :is(.btn-danger, .danger-action) {
+    color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] button:not(.secondary-action):not(.logout-link):not(.app-logout):not(.btn-danger):not(.room-filter):not(.property-toggle):not(.portfolio-toggle-all):not(.password-toggle):not([role="tab"]):not(.action-menu-items button),
+html[data-theme="dark"] .btn:not(.secondary-action):not(.btn-danger),
+html[data-theme="dark"] input[type="submit"],
+html[data-theme="dark"] input[type="button"] {
+    border-color: transparent !important;
+    background: #0F513F !important;
+    color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] .action-menu-items button {
+    border-color: transparent !important;
+    background: transparent !important;
+    color: var(--text) !important;
+}
+
+html[data-theme="dark"] :is(.countdown-banner, .countdown-banner-active, .countdown-banner-trial, .subscription-reminder, .subscription-reminder-trial, .status-trial) {
+    border-color: #6B5524 !important;
+    background: #2A2110 !important;
+    color: #FDE68A !important;
+}
+
+html[data-theme="dark"] :is(.countdown-banner, .countdown-banner-active, .countdown-banner-trial, .subscription-reminder, .subscription-reminder-trial, .status-trial) :where(*) {
+    color: #FDE68A !important;
+}
+
+html[data-theme="dark"] .countdown-box {
+    border-color: #6B5524 !important;
+    background: #2A2110 !important;
+}
+
+html[data-theme="dark"] .countdown-box :where(*) {
+    color: #FDE68A !important;
+}
+
+html[data-theme="dark"] :is(.flash, .toast-success, .alert-success, .success-banner) {
+    border-color: #14532D !important;
+    background: #102A1B !important;
+    color: #BBF7D0 !important;
+}
+
+html[data-theme="dark"] :is(.flash.error, .toast-error, .alert-error, .error-banner) {
+    border-color: #7F1D1D !important;
+    background: #351919 !important;
+    color: #FECACA !important;
+}
+
+html[data-theme="dark"] :is(.status-paid, .paid-pill, .occupied, .maintenance-status-resolved, .location-room-status.status-paid) {
+    border-color: #14532D !important;
+    background: #123322 !important;
+    color: #BBF7D0 !important;
+}
+
+html[data-theme="dark"] :is(.status-unpaid, .pending-bill-pill, .vacant, .maintenance-status-open, .maintenance-status-in_progress, .location-room-status.status-due, .location-room-status.status-vacant, .location-room-status.status-setup) {
+    border-color: var(--border) !important;
+    background: #1F2937 !important;
+    color: var(--text-muted) !important;
+}
+
+html[data-theme="dark"] :is(.maintenance-priority, .maintenance-status-badge, .attention-kind-badge, .payment-method) {
+    border-color: var(--border) !important;
+    background: #1F2937 !important;
+    color: var(--text) !important;
+}
+
+html[data-theme="dark"] :is(.app-topbar, .app-navigation, .mobile-bottom-nav) {
+    border-color: var(--border) !important;
+    background: rgba(17, 24, 39, .98) !important;
+    color: var(--text) !important;
+}
+
+html[data-theme="dark"] :is(.app-topbar, .app-navigation, .mobile-bottom-nav) a,
+html[data-theme="dark"] :is(.app-topbar, .app-navigation, .mobile-bottom-nav) .app-user-greeting {
+    color: var(--text) !important;
+}
+
+html[data-theme="dark"] .mobile-bottom-nav a[aria-current="page"],
+html[data-theme="dark"] .app-navigation-links a[aria-current="page"] {
+    background: #1F2937 !important;
+    color: #F9FAFB !important;
+}
+
+html[data-theme="dark"] :is(.nav-icon, .app-logout-icon, .icon) {
+    color: currentColor;
+}
+
+html[data-theme="dark"] svg {
+    color: currentColor;
+    stroke: currentColor;
+}
+
+html[data-theme="dark"] svg:not([fill="none"]) {
+    fill: currentColor;
+}
+
+html[data-theme="dark"] .landlord-dashboard .dashboard-header h1,
+html[data-theme="dark"] .landlord-dashboard .dashboard-header h2,
+html[data-theme="dark"] .landlord-dashboard .dashboard-header h1 strong,
+html[data-theme="dark"] .landlord-dashboard .monthly-collection-bar h2,
+html[data-theme="dark"] .landlord-dashboard .monthly-collection-bar strong,
+html[data-theme="dark"] .landlord-dashboard .overview-card strong {
+    color: var(--text) !important;
+}
+
+html[data-theme="dark"] .landlord-dashboard .dashboard-header .muted,
+html[data-theme="dark"] .landlord-dashboard .dashboard-header .eyebrow,
+html[data-theme="dark"] .landlord-dashboard .monthly-collection-bar .eyebrow,
+html[data-theme="dark"] .landlord-dashboard .overview-card span,
+html[data-theme="dark"] .landlord-dashboard .overview-card small {
+    color: var(--text-muted) !important;
+}
+
+html[data-theme="dark"] .landlord-dashboard .dashboard-header-meta span {
+    border-color: var(--border) !important;
+    background: var(--card) !important;
+    color: var(--text-muted) !important;
+}
+
+html[data-theme="dark"] .countdown-banner h2,
+html[data-theme="dark"] .countdown-banner p,
+html[data-theme="dark"] .countdown-box span,
+html[data-theme="dark"] .countdown-box strong {
+    color: #FDE68A !important;
+}
+
+html[data-theme="dark"] .landing-copy .eyebrow,
+html[data-theme="dark"] .landing-audience span {
+    border-color: var(--border) !important;
+    background: var(--card) !important;
+    color: var(--text-muted) !important;
+}
+
+html[data-theme="dark"] .landing-copy h1 {
+    color: var(--text) !important;
+}
+
+html[data-theme="dark"] .landing-description {
+    color: var(--text-muted) !important;
+}
+
+html[data-theme="dark"] body .auth-shell .landing-description,
+html[data-theme="dark"] body .auth-shell .landing-audience span {
+    color: var(--text-muted) !important;
+}
+
+html[data-theme="dark"] .landing-feature-list li {
+    border-color: var(--border) !important;
+    background: var(--card) !important;
+    color: var(--text) !important;
+}
+
+html[data-theme="dark"] .landing-feature-list li > span:first-child {
+    background: #123322 !important;
+    color: #BBF7D0 !important;
+}
+
+html[data-theme="dark"] .landing-feature-list li > span:last-child {
+    color: var(--text) !important;
+}
+
+@media (min-width: 901px) {
+    body:not(:has(.app-navigation)) .auth-shell {
+        display: grid;
+        width: min(calc(100% - 48px), 1180px);
+        max-width: 1180px;
+        min-height: calc(100vh - 48px);
+        grid-template-columns: minmax(0, 1.15fr) minmax(360px, .85fr);
+        align-items: center;
+        gap: clamp(32px, 5vw, 72px);
+        margin: 24px auto;
+        padding: clamp(28px, 5vw, 58px);
+        background: var(--bg) !important;
+    }
+
+    body:not(:has(.app-navigation)) .auth-card {
+        width: 100%;
+        max-width: 430px;
+        margin: 0;
+        order: 0;
+    }
+
+    body:not(:has(.app-navigation)) .landing-copy {
+        width: 100%;
+        max-width: 540px;
+        margin: 0;
+    }
+}
+
+html[data-theme="dark"] body:not(:has(.app-navigation)) .auth-shell {
+    background: var(--bg) !important;
+}
+
+@media (max-width: 700px) {
+    .auth-shell > .auth-card {
+        padding-top: 56px !important;
+    }
+}
