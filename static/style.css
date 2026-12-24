@@ -8140,3 +8140,36 @@ html[data-theme="dark"] body:not(:has(.app-navigation)) .auth-shell {
         padding-top: 56px !important;
     }
 }
+
+html[data-theme="dark"] .auth-card .role-selector legend {
+    color: var(--text) !important;
+}
+
+html[data-theme="dark"] .auth-card .role-card {
+    border-color: var(--border) !important;
+    background: var(--card) !important;
+    color: var(--text) !important;
+}
+
+html[data-theme="dark"] .auth-card .role-card strong {
+    color: var(--text) !important;
+}
+
+html[data-theme="dark"] .auth-card .role-card small {
+    color: var(--text-muted) !important;
+}
+
+html[data-theme="dark"] .auth-card .role-card:has(input:checked) {
+    border-color: #34D399 !important;
+    background: #123322 !important;
+    box-shadow: inset 0 0 0 1px #34D399 !important;
+}
+
+html[data-theme="dark"] .auth-card .role-card input {
+    accent-color: #34D399 !important;
+}
+
+html[data-theme="dark"] body .container .dashboard-quick-action-primary > span {
+    background: #123322 !important;
+    color: #BBF7D0 !important;
+}
