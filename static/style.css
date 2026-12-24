@@ -8169,7 +8169,19 @@ html[data-theme="dark"] .auth-card .role-card input {
     accent-color: #34D399 !important;
 }
 
-html[data-theme="dark"] body .container .dashboard-quick-action-primary > span {
+html[data-theme="dark"] body .container .dashboard-quick-action > span {
     background: #123322 !important;
     color: #BBF7D0 !important;
+}
+
+html[data-theme="dark"] body .tenant-dashboard .statement-status.paid {
+    border: 1px solid #14532D;
+    background: #123322 !important;
+    color: #BBF7D0 !important;
+}
+
+html[data-theme="dark"] body .tenant-dashboard .statement-status.pending {
+    border: 1px solid #6B5524;
+    background: #2A2110 !important;
+    color: #FDE68A !important;
 }

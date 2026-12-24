@@ -19,7 +19,7 @@
             </a>
             {% endif %}
             <p class="eyebrow dashboard-greeting">{% if current_user.role == 'landlord' %}Landlord workspace{% else %}Your BomaManager workspace{% endif %}</p>
-            <h1><span class="dashboard-name-avatar profile-avatar" aria-hidden="true">{{ (current_user.name or current_user.email)[0]|upper }}</span>Karibu, {{ current_user.name or current_user.email }}</h1>
+            <h1><span class="dashboard-name-avatar profile-avatar" aria-hidden="true">{{ (current_user.name or current_user.email)[0]|upper }}</span>Welcome, {{ current_user.name or current_user.email }}</h1>
             <p class="muted">
                 {% if current_user.role == 'landlord' %}
                     Your portfolio, occupancy and rent activity — organized in one clear view.
